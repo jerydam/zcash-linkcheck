@@ -16683,7 +16683,9 @@ function checkAddress(address, ctx) {
 }
 
 // packages/core/src/classify.ts
-var FIXTURE_DIR = /(?:^|[/_.-])(?:tests?|__tests__|testing|testdata|test[-_]?data|test[-_]vectors?|vectors?|specs?|fixtures?|mocks?|__mocks__|snapshots?|__snapshots__|e2e|qa|regtest)(?:[/_.-]|$)/i;
+var FIXTURE_DIR = /(?:^|[/_.-])(?:tests?|__tests__|testing|testdata|test[-_]?data|test[-_]vectors?|vectors?|specs?|fixtures?|mocks?|__mocks__|snapshots?|__snapshots__|e2e|qa|regtest|emulators?|previews?)(?:[/_.-]|$)/i;
+var FIXTURE_CAMEL = /(?:^|\/)\w*[a-z0-9](?:Tests?|Fixtures?|Mocks?|Previews?)(?:\/|\.\w+$)|(?:^|\/)(?:Tests?|Mock|Fake)[A-Z]\w*\.\w+$/;
+var SCREENSHOT = /screen[-_]?shots?|screen[-_]?caps?/i;
 var HISTORY_PATH = /(?:^|\/)(?:changelogs?|changes|history|news|release[-_]?notes?|releases?|archives?|archived|deprecated|old|legacy|blog|posts?|press|\d{4}\/\d{2})(?:[/.]|$)/i;
 var DOC_PATH = /(?:^|\/)(?:docs?|documentation|references?|spec|specification|wiki|learn|guides?|tutorials?|examples?|samples?|book|zips?|rfcs?|faq|api)(?:[/.]|$)|\/zip-\d+/i;
 var EXPLORER_PATH = /\/(?:address(?:es)?|tx|transactions?|blocks?|accounts?|ua)(?:\/|$)/i;
@@ -16716,7 +16718,8 @@ function classify(p) {
     return WEAK_ASK.test(p.context) ? "live_payment" : "documentation";
   }
   const path = p.doc.path;
-  if (p.inTestBlock || FIXTURE_DIR.test(path)) return "test_fixture";
+  if (p.inTestBlock || FIXTURE_DIR.test(path) || FIXTURE_CAMEL.test(path)) return "test_fixture";
+  if (p.via === "qr" && SCREENSHOT.test(path)) return "documentation";
   if (HISTORY_PATH.test(path)) return "history";
   if (asks) return "live_payment";
   if (DOC_FILE.test(path) || /^readme/i.test(path.split("/").pop() ?? "")) return "documentation";
@@ -19055,7 +19058,7 @@ var RULES = {
     title: "Call to a retired zcashd method",
     severity: "error",
     what: "Code calling a zcashd wallet method that its replacement, Zallet, doesn't provide. A method Zallet may still add is a warning.",
-    why: "zcashd stopped on 18 July 2026, so this call no longer has a server to answer it.",
+    why: "zcashd stopped on 18 July 2026, so this call no longer has a server to answer it, unless you use Zebra's temporary zcashd-compat mode.",
     fix: "Move the wallet to Zallet and switch to the replacement method.",
     sources: ["https://zcash.github.io/zallet/zcashd/rpc_status.html"]
   },
@@ -19064,9 +19067,9 @@ var RULES = {
     title: "Depends on zcashd, which has stopped",
     severity: "error",
     what: "A zcashd Docker image, package, binary or config file.",
-    why: "Every zcashd node shut down at block 3,417,100 on 18 July 2026 and refuses to restart.",
-    fix: "Run Zebra or Zakura as the node. If you used the zcashd wallet, move wallet.dat to Zallet.",
-    sources: ["https://zcash.github.io/zcash/user/end-of-life.html"]
+    why: "Every zcashd node shut down at block 3,417,100 on 18 July 2026 and refuses to restart on its own.",
+    fix: "Run Zebra or Zakura as the node. If you used the zcashd wallet, move wallet.dat to Zallet. Zebra can still run zcashd beside it in a temporary zcashd-compat mode; if you use that, plan to leave it.",
+    sources: ["https://zcash.github.io/zcash/user/end-of-life.html", "https://github.com/ZcashFoundation/zebra/blob/main/book/src/user/zcashd-compat.md"]
   },
   ZLC010: {
     id: "ZLC010",
@@ -19239,11 +19242,12 @@ var ZCASH_ONLY = /^(?:z_|zc)/;
 var NODE_EVIDENCE = /zcashd|zcash-cli|zcash\.conf|\.zcash\b|zcash[\w -]{0,20}rpc|rpc[\w -]{0,20}zcash|zec[_-]?rpc|\b1?8232\b/i;
 var NEAR_LINES = 60;
 var MAX_BARE_NAMES = 6;
+var NODE_SETTING = /^\s*(?:daemon|server|gen|genproclimit|equihashsolver|txindex|insightexplorer|experimentalfeatures|lightwalletd|addnode|connect|listen|maxconnections|datadir|walletbackup|exportdir|allowdeprecated|i-am-aware[\w-]*|mineraddress|regtest|zmqpub\w+)\s*=/im;
+var COMPAT = /zcashd[-_]compat/i;
 var NEGATED = /\b(?:removed?|deprecated|omitted|retired|no longer|replaced?|replaces|instead of|not (?:supported|implemented|available|planned)|unsupported|end[- ]of[- ]life|superseded|migrat\w+|formerly|used to|obsolete)\b/i;
-var IMAGE = /(?<![\w./-])(?:docker\.io\/|ghcr\.io\/)?[a-z0-9][a-z0-9._-]{0,60}\/zcashd(?::[\w.-]{1,60})?(?![\w/])/gi;
+var IMAGE = /(?<![\w./-])(?:docker\.io\/|ghcr\.io\/)?(?!(?:s?bin|src|build|target|release|opt|usr|local)\/)[a-z0-9][a-z0-9._-]{0,60}\/zcashd(?::[\w.-]{1,60})?(?![\w/])/g;
 var IMAGE_LINE = /\b(?:image|from|docker|podman|container|repository)\b/i;
 var INTEGRATIONS = [
-  { re: /\bapt\.z\.cash\b/g, subject: "apt.z.cash", what: "the zcashd package repository" },
   { re: /\bapt(?:-get)? (?:-\S+ ){0,4}install (?:[\w.+-]+ ){0,20}zcash(?![\w-])/g, subject: "apt package zcash", what: "the zcashd package" },
   { re: /\bdownload\.z\.cash\/downloads\/zcash-[\w.-]{1,60}/g, subject: "zcashd download", what: "a zcashd binary download" },
   { re: /(?<![\w/.-])(?:\.{0,2}\/[\w./-]{0,80}\/|\.\/)?zcashd(?= +-{1,2}[a-z])/g, subject: "zcashd command", what: "the zcashd program" },
@@ -19269,6 +19273,7 @@ function callForm(text3, at, name, line) {
   return null;
 }
 function findIntegrations(path, text3, isDoc) {
+  if (COMPAT.test(text3) || COMPAT.test(path)) return [];
   const out = [];
   const skip = (line) => isDoc && NEGATED.test(line);
   const hasEvidence = NODE_EVIDENCE.test(text3);
@@ -19304,7 +19309,8 @@ function findIntegrations(path, text3, isDoc) {
       out.push({ ruleId: "ZLC009", subject, offset: m2.index, confidence: "high", what });
     }
   }
-  if (/(?:^|\/)zcash\.conf$/i.test(path)) out.push({ ruleId: "ZLC009", subject: "zcash.conf", offset: 0, confidence: "high", what: "a zcashd config file" });
+  if (/(?:^|\/)zcash\.conf$/i.test(path) && NODE_SETTING.test(text3))
+    out.push({ ruleId: "ZLC009", subject: "zcash.conf", offset: 0, confidence: "high", what: "a zcashd config file" });
   return out;
 }
 function nthNewline(text3, at, n) {
@@ -22828,7 +22834,7 @@ function seedPhrases(text3) {
   for (let m2 = re.exec(text3); m2; m2 = re.exec(text3)) {
     const w = m2[0].toLowerCase();
     const gap = text3.slice(last, m2.index);
-    if (run2.length && (gap.length > 12 || !/^[\s,"'`.)\]:;|\d-]+$/.test(gap))) flush();
+    if (run2.length && (gap.length > 12 || !/^[\s,"'`.)\]:;|+\d-]+$/.test(gap))) flush();
     if (WORDS.has(w)) run2.push({ w, start: m2.index, end: re.lastIndex });
     else flush();
     last = re.lastIndex;
@@ -22950,7 +22956,9 @@ var URI = /zcash:[^\s"'<>`\\{}[\]|^]{1,4000}/gi;
 var NOT_LITERAL = /\$|%[sdv@]|\.\.\.|…|xxxx|\(|\*{2}/i;
 var ZCASH_EVIDENCE = /zcash|\bzec\b|zallet|zebrad|\bzs1|\bshielded address/i;
 var CONTEXT = 250;
+var NEAR = 600;
 var MAX_LOCATIONS = 50;
+var SURFACE_ORDER = ["live_payment", "production_code", "documentation", "test_fixture", "history"];
 var MAX_ADDRESSES = 150;
 function hash(s) {
   let a = 3735928559;
@@ -22990,6 +22998,8 @@ var Scanner = class {
   cache = /* @__PURE__ */ new Map();
   opts;
   truncated = false;
+  /** The repo is the source of zcashd or a similar node, so its own commands are not a dependency on it. */
+  nodeSource = false;
   constructor(opts) {
     this.opts = opts;
     this.reg = opts.registry ?? REGISTRY;
@@ -23008,7 +23018,14 @@ var Scanner = class {
   document(doc) {
     const evidence = ZCASH_EVIDENCE.test(doc.text) || ZCASH_EVIDENCE.test(doc.path);
     const lineAt = lineIndex(doc.text);
+    if (/\.(?:cpp|cc|h)$/.test(doc.path) && doc.text.includes("CRPCCommand")) this.nodeSource = true;
     const testFrom = /\.rs$/.test(doc.path) ? doc.text.indexOf("#[cfg(test)]") : -1;
+    const previews = /\.(?:kt|swift)$/.test(doc.path) && /[@#]Preview/.test(doc.text);
+    const inPreview = (at) => {
+      if (!previews) return false;
+      const from = Math.max(doc.text.lastIndexOf("@Preview", at), doc.text.lastIndexOf("#Preview", at));
+      return from >= 0 && !doc.text.slice(from, at).includes("\n}");
+    };
     let segments;
     let pageContext = "";
     if (doc.format === "html") {
@@ -23031,12 +23048,22 @@ var Scanner = class {
         const context = `${near} ${around[i]}`;
         const offset = seg.exact ? seg.start + start : seg.start;
         const lineStart = seg.text.lastIndexOf("\n", start - 1) + 1;
-        const place = { doc, via, context, line: seg.text.slice(lineStart, lineStart + 300), inTestBlock: testFrom >= 0 && offset > testFrom };
+        const place = {
+          doc,
+          via,
+          context,
+          line: seg.text.slice(lineStart, lineStart + 300),
+          inTestBlock: testFrom >= 0 && offset > testFrom || inPreview(offset)
+        };
         const location = { path: redact(doc.path), line: lineAt(offset), surface: classify(place), via };
         if (!secret) location.snippet = snippet(seg.text, start, end);
         return { place, location, context: `${context} ${pageContext}` };
       };
-      this.secrets(seg.text, evidence, (s, e) => locate(s, e, seg.via, true).location);
+      this.secrets(
+        seg.text,
+        (s, e) => evidence && (doc.format === "html" || ZCASH_EVIDENCE.test(doc.path) || ZCASH_EVIDENCE.test(seg.text.slice(Math.max(0, s - NEAR), e + NEAR))),
+        (s, e) => locate(s, e, seg.via, true).location
+      );
       const covered = this.uris(seg.text, (s, e) => locate(s, e, "uri"));
       this.addresses(seg.text, covered, (s, e) => locate(s, e, seg.via));
       if (seg.via === "source" || seg.via === "script" || seg.via === "text" && /zcash/i.test(seg.text)) {
@@ -23055,14 +23082,18 @@ var Scanner = class {
           location: { path: redact(doc.path), surface: classify(place), via: "qr", snippet: `QR code: ${redact(qr.image).slice(0, 200)}` }
         };
       };
-      this.secrets(qr.text, true, () => at().location);
+      this.secrets(
+        qr.text,
+        () => true,
+        () => at().location
+      );
       const covered = this.uris(qr.text, at);
       this.addresses(qr.text, covered, at);
     }
   }
   secrets(text3, evidence, locate) {
     for (const s of findSecrets(text3)) {
-      if (s.shared && !evidence) continue;
+      if (s.shared && !evidence(s.start, s.end)) continue;
       const location = locate(s.start, s.end);
       this.add("ZLC012", s.type, location, {
         confidence: s.shared ? "medium" : "high",
@@ -23160,6 +23191,7 @@ var Scanner = class {
     const merged = /* @__PURE__ */ new Map();
     const hidden = /* @__PURE__ */ new Set();
     for (const h of this.hits) {
+      if (this.nodeSource && (h.ruleId === "ZLC008" || h.ruleId === "ZLC009")) continue;
       const id = `${h.ruleId}|${h.key}`;
       if (!this.opts.includeTests && HIDDEN_SURFACES.has(h.location.surface)) {
         hidden.add(id);
@@ -23190,8 +23222,9 @@ var Scanner = class {
       const same = known.locations.some((l) => l.path === h.location.path && l.line === h.location.line);
       if (!same && known.locations.length < MAX_LOCATIONS) known.locations.push(h.location);
     }
+    for (const f of merged.values()) f.locations.sort((a, b) => SURFACE_ORDER.indexOf(a.surface) - SURFACE_ORDER.indexOf(b.surface));
     const findings = [...merged.values()].sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || a.ruleId.localeCompare(b.ruleId));
-    return { findings, hidden: [...hidden].filter((id) => !merged.has(id)).length, truncated: this.truncated };
+    return { findings, hidden: [...hidden].filter((id) => !merged.has(id)).length, truncated: this.truncated, nodeSource: this.nodeSource };
   }
 };
 
@@ -23267,7 +23300,7 @@ function readQr(b) {
 }
 
 // packages/fetchers/src/net.ts
-import { lookup as dnsLookup } from "node:dns/promises";
+import { lookup as dnsLookup, Resolver } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import { BlockList, isIP, isIPv4 } from "node:net";
@@ -23315,8 +23348,16 @@ function isPublicIp(ip) {
   if (isIP(ip) !== 6 || ip.includes("%")) return false;
   return global6.check(ip, "ipv6") && !blocked6.check(ip, "ipv6");
 }
+var dns = new Resolver({ timeout: 4e3, tries: 2 });
+async function resolveHost(host) {
+  const v6 = dns.resolve6(host).catch(() => []);
+  const v4 = await dns.resolve4(host).catch(() => []);
+  if (v4.length) return [...v4, ...await Promise.race([v6, new Promise((r) => setTimeout(() => r([]), 200))])];
+  const six = await v6;
+  return six.length ? six : (await dnsLookup(host, { all: true, verbatim: true })).map((a) => a.address);
+}
 var PUBLIC_ONLY = {
-  resolve: async (host) => (await dnsLookup(host, { all: true, verbatim: true })).map((a) => a.address),
+  resolve: resolveHost,
   allowIp: (ip) => isPublicIp(ip),
   allowPort: (port) => port === 80 || port === 443
 };
@@ -23820,7 +23861,7 @@ async function readWeb(target, sink, o) {
   const robots = /* @__PURE__ */ new Map();
   const get = (url, maxBytes, accept, checkRobots = true) => safeFetch(url, {
     policy: o.policy,
-    timeoutMs: Math.max(1e3, Math.min(12e3, left())),
+    timeoutMs: Math.max(1e3, Math.min(coverage.scanned ? 1e4 : 18e3, left())),
     maxBytes,
     headers: { accept },
     ...signal,
@@ -23869,6 +23910,7 @@ async function readWeb(target, sink, o) {
   const seenImages = /* @__PURE__ */ new Set();
   const page = async (r) => {
     coverage.scanned++;
+    (coverage.pages ??= []).push(r.url);
     if (!isHtml(r)) {
       if (!r.body.subarray(0, 8e3).includes(0)) sink({ path: r.url, kind: "web", format: "text", text: r.body.toString("utf8") });
       return;
@@ -23989,7 +24031,9 @@ async function scanTarget(target, o = {}) {
   } catch {
     r = { status: "failed", reason: "something went wrong while reading the target", coverage: { scanned: 0, missed: [], skipped: 0 } };
   }
-  const { findings, hidden, truncated } = scanner.result();
+  const { findings, hidden, truncated, nodeSource } = scanner.result();
+  if (nodeSource)
+    r.coverage.note = [r.coverage.note, "This is the source code of a zcashd-style node, so its own commands are not reported."].filter(Boolean).join(" ");
   if (truncated) {
     r.coverage.missed.push({ path: "(more addresses)", reason: "too many different addresses to check them all" });
     if (r.status === "complete") r.status = "partial";
@@ -24142,7 +24186,9 @@ async function changedLines(root, env) {
 var LEVEL = { critical: "error", error: "error", warning: "warning", notice: "notice", info: "notice" };
 function annotations(findings, prefix, changed) {
   const out = [];
+  const flagged = new Set(findings.filter((f) => LEVEL[f.severity] !== "notice").map((f) => f.subject));
   for (const f of findings) {
+    if (LEVEL[f.severity] === "notice" && flagged.has(f.subject)) continue;
     for (const l of f.locations) {
       const file = prefix ? `${prefix}/${l.path}` : l.path;
       const line = l.line ?? 1;

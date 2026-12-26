@@ -17,15 +17,20 @@ const ZCASH_ONLY = /^(?:z_|zc)/;
 const NODE_EVIDENCE = /zcashd|zcash-cli|zcash\.conf|\.zcash\b|zcash[\w -]{0,20}rpc|rpc[\w -]{0,20}zcash|zec[_-]?rpc|\b1?8232\b/i;
 const NEAR_LINES = 60;
 const MAX_BARE_NAMES = 6;
+const NODE_SETTING =
+  /^\s*(?:daemon|server|gen|genproclimit|equihashsolver|txindex|insightexplorer|experimentalfeatures|lightwalletd|addnode|connect|listen|maxconnections|datadir|walletbackup|exportdir|allowdeprecated|i-am-aware[\w-]*|mineraddress|regtest|zmqpub\w+)\s*=/im;
+/** Zebra can run zcashd as a sidecar for a while. A file about that mode uses zcashd on purpose. */
+const COMPAT = /zcashd[-_]compat/i;
 /** Text that says a thing is gone is not a use of it. */
 const NEGATED =
   /\b(?:removed?|deprecated|omitted|retired|no longer|replaced?|replaces|instead of|not (?:supported|implemented|available|planned)|unsupported|end[- ]of[- ]life|superseded|migrat\w+|formerly|used to|obsolete)\b/i;
 
-const IMAGE = /(?<![\w./-])(?:docker\.io\/|ghcr\.io\/)?[a-z0-9][a-z0-9._-]{0,60}\/zcashd(?::[\w.-]{1,60})?(?![\w/])/gi;
+// "bin/zcashd" and the like are paths, not images. Image names are always lower case.
+const IMAGE =
+  /(?<![\w./-])(?:docker\.io\/|ghcr\.io\/)?(?!(?:s?bin|src|build|target|release|opt|usr|local)\/)[a-z0-9][a-z0-9._-]{0,60}\/zcashd(?::[\w.-]{1,60})?(?![\w/])/g;
 const IMAGE_LINE = /\b(?:image|from|docker|podman|container|repository)\b/i;
 
 const INTEGRATIONS: { re: RegExp; subject: string; what: string }[] = [
-  { re: /\bapt\.z\.cash\b/g, subject: "apt.z.cash", what: "the zcashd package repository" },
   { re: /\bapt(?:-get)? (?:-\S+ ){0,4}install (?:[\w.+-]+ ){0,20}zcash(?![\w-])/g, subject: "apt package zcash", what: "the zcashd package" },
   { re: /\bdownload\.z\.cash\/downloads\/zcash-[\w.-]{1,60}/g, subject: "zcashd download", what: "a zcashd binary download" },
   { re: /(?<![\w/.-])(?:\.{0,2}\/[\w./-]{0,80}\/|\.\/)?zcashd(?= +-{1,2}[a-z])/g, subject: "zcashd command", what: "the zcashd program" },
@@ -57,6 +62,7 @@ function callForm(text: string, at: number, name: string, line: string): "strong
 
 /** Finds zcashd methods and dependencies in one text. */
 export function findIntegrations(path: string, text: string, isDoc: boolean): IntegrationHit[] {
+  if (COMPAT.test(text) || COMPAT.test(path)) return [];
   const out: IntegrationHit[] = [];
   const skip = (line: string) => isDoc && NEGATED.test(line);
   const hasEvidence = NODE_EVIDENCE.test(text);
@@ -95,7 +101,9 @@ export function findIntegrations(path: string, text: string, isDoc: boolean): In
       out.push({ ruleId: "ZLC009", subject, offset: m.index, confidence: "high", what });
     }
   }
-  if (/(?:^|\/)zcash\.conf$/i.test(path)) out.push({ ruleId: "ZLC009", subject: "zcash.conf", offset: 0, confidence: "high", what: "a zcashd config file" });
+  // lightwalletd reads a zcash.conf too, to find Zebra. Only settings for running a node mean zcashd.
+  if (/(?:^|\/)zcash\.conf$/i.test(path) && NODE_SETTING.test(text))
+    out.push({ ruleId: "ZLC009", subject: "zcash.conf", offset: 0, confidence: "high", what: "a zcashd config file" });
   return out;
 }
 

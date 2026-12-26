@@ -1,4 +1,4 @@
-import { lookup as dnsLookup } from "node:dns/promises";
+import { lookup as dnsLookup, Resolver } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import { BlockList, isIP, isIPv4 } from "node:net";
@@ -62,8 +62,22 @@ export function isPublicIp(ip: string): boolean {
   return global6.check(ip, "ipv6") && !blocked6.check(ip, "ipv6");
 }
 
+const dns = new Resolver({ timeout: 4000, tries: 2 });
+
+/**
+ * Asks DNS directly. The system lookup runs on a few shared threads, so one slow name server would hold up every scan.
+ * IPv6 answers get a moment to arrive, but are not waited for when IPv4 has answered: only a checked address is ever used.
+ */
+async function resolveHost(host: string): Promise<string[]> {
+  const v6 = dns.resolve6(host).catch(() => [] as string[]);
+  const v4 = await dns.resolve4(host).catch(() => [] as string[]);
+  if (v4.length) return [...v4, ...(await Promise.race([v6, new Promise<string[]>((r) => setTimeout(() => r([]), 200))]))];
+  const six = await v6;
+  return six.length ? six : (await dnsLookup(host, { all: true, verbatim: true })).map((a) => a.address);
+}
+
 export const PUBLIC_ONLY: NetPolicy = {
-  resolve: async (host) => (await dnsLookup(host, { all: true, verbatim: true })).map((a) => a.address),
+  resolve: resolveHost,
   allowIp: (ip) => isPublicIp(ip),
   allowPort: (port) => port === 80 || port === 443,
 };

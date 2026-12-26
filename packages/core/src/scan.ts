@@ -20,6 +20,8 @@ export interface ScanResult {
   hidden: number;
   /** Set when the address limit was reached, so later addresses were not checked. */
   truncated: boolean;
+  /** Set when the repo is itself the source of a zcashd-style node. ZLC008 and ZLC009 are then left out. */
+  nodeSource: boolean;
 }
 
 const TOKEN = /[A-Za-z0-9]{26,1200}/g;
@@ -29,7 +31,10 @@ const URI = /zcash:[^\s"'<>`\\{}[\]|^]{1,4000}/gi;
 const NOT_LITERAL = /\$|%[sdv@]|\.\.\.|…|xxxx|\(|\*{2}/i;
 const ZCASH_EVIDENCE = /zcash|\bzec\b|zallet|zebrad|\bzs1|\bshielded address/i;
 const CONTEXT = 250;
+/** How close a mention of Zcash must be to a key or phrase that other coins use too. */
+const NEAR = 600;
 const MAX_LOCATIONS = 50;
+const SURFACE_ORDER: Surface[] = ["live_payment", "production_code", "documentation", "test_fixture", "history"];
 /** Checking an address takes real time, so a page can't make us check an endless list. */
 const MAX_ADDRESSES = 150;
 
@@ -91,6 +96,8 @@ export class Scanner {
   private readonly cache = new Map<string, AddressCheck>();
   private readonly opts: ScanOptions;
   private truncated = false;
+  /** The repo is the source of zcashd or a similar node, so its own commands are not a dependency on it. */
+  private nodeSource = false;
   constructor(opts: ScanOptions) {
     this.opts = opts;
     this.reg = opts.registry ?? REGISTRY;
@@ -111,7 +118,15 @@ export class Scanner {
   document(doc: Document): void {
     const evidence = ZCASH_EVIDENCE.test(doc.text) || ZCASH_EVIDENCE.test(doc.path);
     const lineAt = lineIndex(doc.text);
+    if (/\.(?:cpp|cc|h)$/.test(doc.path) && doc.text.includes("CRPCCommand")) this.nodeSource = true;
     const testFrom = /\.rs$/.test(doc.path) ? doc.text.indexOf("#[cfg(test)]") : -1;
+    const previews = /\.(?:kt|swift)$/.test(doc.path) && /[@#]Preview/.test(doc.text);
+    /** Sample data in a UI preview is never shown to people. Blocks end at a brace in the first column. */
+    const inPreview = (at: number): boolean => {
+      if (!previews) return false;
+      const from = Math.max(doc.text.lastIndexOf("@Preview", at), doc.text.lastIndexOf("#Preview", at));
+      return from >= 0 && !doc.text.slice(from, at).includes("\n}");
+    };
     let segments: Segment[];
     let pageContext = "";
     if (doc.format === "html") {
@@ -137,12 +152,22 @@ export class Scanner {
         const context = `${near} ${around[i]}`;
         const offset = seg.exact ? seg.start + start : seg.start;
         const lineStart = seg.text.lastIndexOf("\n", start - 1) + 1;
-        const place: Place = { doc, via, context, line: seg.text.slice(lineStart, lineStart + 300), inTestBlock: testFrom >= 0 && offset > testFrom };
+        const place: Place = {
+          doc,
+          via,
+          context,
+          line: seg.text.slice(lineStart, lineStart + 300),
+          inTestBlock: (testFrom >= 0 && offset > testFrom) || inPreview(offset),
+        };
         const location: Location = { path: redact(doc.path), line: lineAt(offset), surface: classify(place), via };
         if (!secret) location.snippet = snippet(seg.text, start, end);
         return { place, location, context: `${context} ${pageContext}` };
       };
-      this.secrets(seg.text, evidence, (s, e) => locate(s, e, seg.via, true).location);
+      this.secrets(
+        seg.text,
+        (s, e) => evidence && (doc.format === "html" || ZCASH_EVIDENCE.test(doc.path) || ZCASH_EVIDENCE.test(seg.text.slice(Math.max(0, s - NEAR), e + NEAR))),
+        (s, e) => locate(s, e, seg.via, true).location,
+      );
       const covered = this.uris(seg.text, (s, e) => locate(s, e, "uri"));
       this.addresses(seg.text, covered, (s, e) => locate(s, e, seg.via));
       if (seg.via === "source" || seg.via === "script" || (seg.via === "text" && /zcash/i.test(seg.text))) {
@@ -162,15 +187,19 @@ export class Scanner {
           location: { path: redact(doc.path), surface: classify(place), via: "qr", snippet: `QR code: ${redact(qr.image).slice(0, 200)}` },
         };
       };
-      this.secrets(qr.text, true, () => at().location);
+      this.secrets(
+        qr.text,
+        () => true,
+        () => at().location,
+      );
       const covered = this.uris(qr.text, at);
       this.addresses(qr.text, covered, at);
     }
   }
 
-  private secrets(text: string, evidence: boolean, locate: (s: number, e: number) => Location): void {
+  private secrets(text: string, evidence: (s: number, e: number) => boolean, locate: (s: number, e: number) => Location): void {
     for (const s of findSecrets(text)) {
-      if (s.shared && !evidence) continue;
+      if (s.shared && !evidence(s.start, s.end)) continue;
       const location = locate(s.start, s.end);
       this.add("ZLC012", s.type, location, {
         confidence: s.shared ? "medium" : "high",
@@ -297,6 +326,7 @@ export class Scanner {
     const merged = new Map<string, Finding>();
     const hidden = new Set<string>();
     for (const h of this.hits) {
+      if (this.nodeSource && (h.ruleId === "ZLC008" || h.ruleId === "ZLC009")) continue;
       const id = `${h.ruleId}|${h.key}`;
       if (!this.opts.includeTests && HIDDEN_SURFACES.has(h.location.surface)) {
         hidden.add(id);
@@ -327,8 +357,9 @@ export class Scanner {
       const same = known.locations.some((l) => l.path === h.location.path && l.line === h.location.line);
       if (!same && known.locations.length < MAX_LOCATIONS) known.locations.push(h.location);
     }
+    for (const f of merged.values()) f.locations.sort((a, b) => SURFACE_ORDER.indexOf(a.surface) - SURFACE_ORDER.indexOf(b.surface));
     const findings = [...merged.values()].sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || a.ruleId.localeCompare(b.ruleId));
-    return { findings, hidden: [...hidden].filter((id) => !merged.has(id)).length, truncated: this.truncated };
+    return { findings, hidden: [...hidden].filter((id) => !merged.has(id)).length, truncated: this.truncated, nodeSource: this.nodeSource };
   }
 }
 

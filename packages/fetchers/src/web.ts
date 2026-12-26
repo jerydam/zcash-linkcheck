@@ -47,7 +47,7 @@ export async function readWeb(target: string, sink: Sink, o: SourceOptions): Pro
   const get = (url: string | URL, maxBytes: number, accept: string, checkRobots = true) =>
     safeFetch(url, {
       policy: o.policy,
-      timeoutMs: Math.max(1000, Math.min(12_000, left())),
+      timeoutMs: Math.max(1000, Math.min(coverage.scanned ? 10_000 : 18_000, left())),
       maxBytes,
       headers: { accept },
       ...signal,

@@ -61,7 +61,9 @@ export async function scanTarget(target: Target, o: RunOptions = {}): Promise<Re
   } catch {
     r = { status: "failed", reason: "something went wrong while reading the target", coverage: { scanned: 0, missed: [], skipped: 0 } };
   }
-  const { findings, hidden, truncated } = scanner.result();
+  const { findings, hidden, truncated, nodeSource } = scanner.result();
+  if (nodeSource)
+    r.coverage.note = [r.coverage.note, "This is the source code of a zcashd-style node, so its own commands are not reported."].filter(Boolean).join(" ");
   if (truncated) {
     r.coverage.missed.push({ path: "(more addresses)", reason: "too many different addresses to check them all" });
     if (r.status === "complete") r.status = "partial";

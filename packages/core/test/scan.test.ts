@@ -149,7 +149,7 @@ describe("zcashd", () => {
     expect(subj("Dockerfile", "FROM electriccoinco/zcashd")).toEqual(["electriccoinco/zcashd"]);
     expect(subj("setup.sh", "sudo apt-get install -y curl zcash")).toEqual(["apt package zcash"]);
     expect(subj("start.sh", "zcashd -daemon")).toEqual(["zcashd command"]);
-    expect(subj("deploy/zcash.conf", "rpcuser=x")).toEqual(["zcash.conf"]);
+    expect(subj("deploy/zcash.conf", "rpcuser=x\nserver=1")).toEqual(["zcash.conf"]);
     expect(subj("README.md", "See https://github.com/zcash/zcashd for the image")).toEqual([]);
   });
   it("is only a notice before zcashd stopped", () => {
