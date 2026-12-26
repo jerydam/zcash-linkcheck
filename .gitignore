@@ -12,3 +12,4 @@ test-results/
 playwright-report/
 coverage/
 .linkcheck-out/
+packages/cli/LICENSE

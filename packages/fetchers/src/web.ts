@@ -100,6 +100,7 @@ export async function readWeb(target: string, sink: Sink, o: SourceOptions): Pro
 
   const page = async (r: FetchResult): Promise<void> => {
     coverage.scanned++;
+    (coverage.pages ??= []).push(r.url);
     if (!isHtml(r)) {
       if (!r.body.subarray(0, 8000).includes(0)) sink({ path: r.url, kind: "web", format: "text", text: r.body.toString("utf8") });
       return;

@@ -1,6 +1,6 @@
 import http from "node:http";
 import net, { type AddressInfo } from "node:net";
-import { type Browser, chromium as playwright } from "playwright-core";
+import type { Browser } from "playwright-core";
 import { readQr } from "./images.ts";
 import { bareHost, checkUrl, type NetPolicy, portOf, resolvePinned } from "./net.ts";
 
@@ -89,6 +89,8 @@ export async function renderPage(url: string, o: RenderOptions): Promise<{ html:
   let browser: Browser | undefined;
   const abort = () => void browser?.close().catch(() => {});
   try {
+    // Loaded on demand: most scans never need a browser.
+    const { chromium: playwright } = await import("playwright-core");
     browser = await playwright.launch({
       executablePath: o.chromium,
       timeout: o.timeoutMs,

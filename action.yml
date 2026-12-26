@@ -1,0 +1,28 @@
+name: zcash-linkcheck
+description: Finds Zcash addresses, payment links and zcashd code that stopped working after network upgrades.
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  path:
+    description: Folder to scan, relative to the workspace.
+    default: "."
+  fail-on:
+    description: "When to fail: error, warning or never. Defaults to the config file, then to error."
+    default: ""
+  include-tests:
+    description: "Also report matches in test files and old posts: true or false."
+    default: ""
+  height:
+    description: Check at this block height instead of the current one.
+    default: ""
+outputs:
+  sarif-file:
+    description: Path of the SARIF report, for github/codeql-action/upload-sarif.
+  problems:
+    description: Number of errors found.
+  status:
+    description: complete, partial or failed.
+runs:
+  using: node24
+  main: packages/action/dist/index.js

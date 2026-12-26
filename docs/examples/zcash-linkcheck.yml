@@ -1,0 +1,31 @@
+# Copy to .github/workflows/zcash-linkcheck.yml
+name: Zcash link check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, because an upgrade can break links without any change here
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # only for the SARIF upload
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # lets the check see which lines changed
+          persist-credentials: false
+      - id: zcash
+        uses: jerydam/zcash-linkcheck@main # pin to a release tag or commit once there is one
+      # Pull requests from forks get a read-only token, so they skip the upload. The check itself still runs.
+      - if: always() && steps.zcash.outputs.sarif-file && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ steps.zcash.outputs.sarif-file }}
+          category: zcash-linkcheck

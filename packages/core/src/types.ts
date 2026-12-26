@@ -64,6 +64,8 @@ export interface Coverage {
   missed: { path: string; reason: string }[];
   /** Things skipped by design, such as binaries. */
   skipped: number;
+  /** Pages read on a website. Lets a partial scan show which old findings it could have seen. */
+  pages?: string[];
   /** What was read, when that needs saying, such as a page limit. */
   note?: string;
 }
