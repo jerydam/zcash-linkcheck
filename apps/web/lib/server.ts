@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { type NetPolicy, PUBLIC_ONLY } from "@zcash-linkcheck/fetchers";
+import { visitorUnit } from "@zcash-linkcheck/worker/scans";
 import { createPool, type Pool } from "@zcash-linkcheck/worker/db";
 import { headers } from "next/headers";
 
@@ -20,9 +21,7 @@ export const policy = (): NetPolicy => shared.zlcPolicy ?? PUBLIC_ONLY;
 /** A keyed hash of the visitor's address. The address itself is never stored. */
 export async function ipKey(): Promise<string> {
   const h = await headers();
-  const name = process.env["CLIENT_IP_HEADER"] ?? "x-vercel-forwarded-for";
+  const name = process.env["CLIENT_IP_HEADER"] || "x-vercel-forwarded-for";
   const ip = (h.get(name) ?? "").split(",")[0]!.trim() || "unknown";
-  // One IPv6 customer usually has a whole /64.
-  const unit = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
-  return createHmac("sha256", env("IP_HASH_SECRET")).update(unit).digest("base64url").slice(0, 22);
+  return createHmac("sha256", env("IP_HASH_SECRET")).update(visitorUnit(ip)).digest("base64url").slice(0, 22);
 }

@@ -1,0 +1,53 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm check
+        env:
+          # GitHub's runners block the kernel feature Chromium's sandbox needs. Tests only open pages from this repo.
+          ZLC_CHROMIUM_NO_SANDBOX: "1"
+      - name: Run our own Action on fixture repos
+        run: |
+          mkdir -p "$RUNNER_TEMP/clean" "$RUNNER_TEMP/broken"
+          cp -r fixtures/repos/clean/. "$RUNNER_TEMP/clean/"
+          cp -r fixtures/repos/broken/. "$RUNNER_TEMP/broken/"
+          GITHUB_WORKSPACE="$RUNNER_TEMP/clean" INPUT_HEIGHT=3715220 node packages/action/dist/index.js
+          if GITHUB_WORKSPACE="$RUNNER_TEMP/broken" INPUT_HEIGHT=3715220 node packages/action/dist/index.js; then echo "expected a failure"; exit 1; fi
+
+  worker-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -f apps/worker/Dockerfile -t worker .
+      - name: The container runs as a normal user and asks for its settings
+        run: |
+          test "$(docker run --rm --entrypoint id worker -u)" != 0
+          docker run --rm worker 2>&1 | grep -q 'DATABASE_URL is not set'

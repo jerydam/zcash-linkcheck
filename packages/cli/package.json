@@ -20,6 +20,9 @@
     "./config": "./src/config.ts",
     "./batch": "./src/batch.ts"
   },
+  "optionalDependencies": {
+    "playwright-core": "1.66.1"
+  },
   "devDependencies": {
     "@zcash-linkcheck/core": "workspace:*",
     "@zcash-linkcheck/fetchers": "workspace:*"

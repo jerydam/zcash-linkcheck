@@ -16683,7 +16683,7 @@ function checkAddress(address, ctx) {
 }
 
 // packages/core/src/classify.ts
-var FIXTURE_DIR = /(?:^|[/_.-])(?:tests?|__tests__|testing|testdata|test[-_]?data|test[-_]vectors?|vectors?|specs?|fixtures?|mocks?|__mocks__|snapshots?|__snapshots__|e2e|qa|regtest|emulators?|previews?)(?:[/_.-]|$)/i;
+var FIXTURE_DIR = /(?:^|[/_.-])(?:tests?|__tests__|testing|testdata|test[-_]?data|test[-_]vectors?|vectors?|specs?|fixtures?|mocks?|__mocks__|snapshots?|__snapshots__|e2e|qa|regtest|emulators?|previews?|baseline)(?:[/_.-]|$)/i;
 var FIXTURE_CAMEL = /(?:^|\/)\w*[a-z0-9](?:Tests?|Fixtures?|Mocks?|Previews?)(?:\/|\.\w+$)|(?:^|\/)(?:Tests?|Mock|Fake)[A-Z]\w*\.\w+$/;
 var SCREENSHOT = /screen[-_]?shots?|screen[-_]?caps?/i;
 var HISTORY_PATH = /(?:^|\/)(?:changelogs?|changes|history|news|release[-_]?notes?|releases?|archives?|archived|deprecated|old|legacy|blog|posts?|press|\d{4}\/\d{2})(?:[/.]|$)/i;
@@ -19257,7 +19257,11 @@ var INTEGRATIONS = [
     subject: "zcashd command",
     what: "code that starts zcashd"
   },
-  { re: /(?<![\w-])zcash-cli(?= +[-\w])/g, subject: "zcash-cli", what: "the zcashd command-line client" },
+  {
+    re: /(?<![\w-])zcash-cli(?= +(?:--?[a-z]|[$"'{]|(?:z_|get|list|send|import|dump|export|generate|validate|backup|encrypt|wallet|add|create|sign|decode|submit|estimate|verify|lock|key|set|invalidate|reconsider)\w*|stop\b|help\b|ping\b))/g,
+    subject: "zcash-cli",
+    what: "the zcashd command-line client"
+  },
   { re: /\bzcash-fetch-params\b/g, subject: "zcash-fetch-params", what: "a zcashd setup script" }
 ];
 var lineOf = (text3, at) => text3.slice(text3.lastIndexOf("\n", at - 1) + 1, (text3.indexOf("\n", at) + 1 || text3.length + 1) - 1).slice(0, 2e3);
@@ -22833,7 +22837,7 @@ function seedPhrases(text3) {
   let last = 0;
   for (let m2 = re.exec(text3); m2; m2 = re.exec(text3)) {
     const w = m2[0].toLowerCase();
-    const gap = text3.slice(last, m2.index);
+    const gap = text3.slice(last, Math.min(m2.index, last + 200)).replace(/\s+/g, " ");
     if (run2.length && (gap.length > 12 || !/^[\s,"'`.)\]:;|+\d-]+$/.test(gap))) flush();
     if (WORDS.has(w)) run2.push({ w, start: m2.index, end: re.lastIndex });
     else flush();

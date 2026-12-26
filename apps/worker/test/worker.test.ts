@@ -26,7 +26,7 @@ import {
 } from "../src/monitors.ts";
 import { claim, enqueue, finish, holds, retry } from "../src/queue.ts";
 import { childEnv, scanInChild, ScanTimeout, Worker, type WorkerConfig } from "../src/runner.ts";
-import { createScan, getScan, optOutNames } from "../src/scans.ts";
+import { createScan, getScan, optOutNames, visitorUnit } from "../src/scans.ts";
 
 const H: HeightInfo = { height: 3_715_220, source: "supplied", asOf: "2026-12-26" };
 const finding = (fp: string, severity: Severity = "error", over: Partial<Finding> = {}): Finding => ({
@@ -464,6 +464,13 @@ describe("monitoring and alerts", () => {
       expect((await pool.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
     expect((await pool.query("select 1 from rate_limits where key like $1", [`%${u}%`])).rowCount).toBe(0);
   });
+});
+
+it("counts a whole IPv6 network as one visitor", () => {
+  expect(visitorUnit("203.0.113.9")).toBe("203.0.113.9");
+  expect(visitorUnit("::ffff:203.0.113.9")).toBe("203.0.113.9");
+  for (const ip of ["2001:db8::1", "2001:db8::2:3", "2001:0db8:0:0:9:9:9:9"]) expect(visitorUnit(ip)).toBe("2001:db8:0:0");
+  expect(visitorUnit("2001:db8:0:1::1")).not.toBe("2001:db8:0:0");
 });
 
 it("scans in a separate process that gets no secrets and still refuses private addresses", async () => {

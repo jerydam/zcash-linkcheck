@@ -13,3 +13,4 @@ playwright-report/
 coverage/
 .linkcheck-out/
 packages/cli/LICENSE
+packages/cli/README.md

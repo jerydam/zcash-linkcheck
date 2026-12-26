@@ -111,8 +111,7 @@ code {
 }
 h1 .long,
 h2 .long {
-  font-family: inherit;
-  font-size: 1em;
+  font: inherit;
 }
 pre {
   overflow-x: auto;
@@ -620,4 +619,14 @@ td {
     width: 100%;
     opacity: 0.5;
   }
+}
+.box p:last-child {
+  margin-bottom: 0;
+}
+dd > .long {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+.block > div > h2 {
+  margin-top: 0;
 }

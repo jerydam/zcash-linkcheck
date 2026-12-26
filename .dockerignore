@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.next
+.git
+.github
+.env*
+.local
+benchmark-private
+apps/web
+docs
+e2e
+fixtures
+test-results

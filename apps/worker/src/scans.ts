@@ -62,6 +62,19 @@ export function optOutNames(t: Target): string[] {
 export const optedOut = async (db: Db | Pool, t: Target): Promise<boolean> =>
   ((await db.query("select 1 from opt_outs where target = any($1) limit 1", [optOutNames(t)])).rowCount ?? 0) > 0;
 
+/** What counts as one visitor: an IPv4 address, or a whole IPv6 /64, which is what one customer usually gets. */
+export function visitorUnit(ip: string): string {
+  if (!ip.includes(":") || /^::ffff:[\d.]+$/i.test(ip)) return ip.replace(/^::ffff:/i, "");
+  const [head = "", tail] = ip.toLowerCase().split("::");
+  const left = head.split(":").filter(Boolean);
+  const right = (tail ?? "").split(":").filter(Boolean);
+  const all = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return all
+    .slice(0, 4)
+    .map((x) => x.replace(/^0+(?=.)/, ""))
+    .join(":");
+}
+
 export const newPublicId = (): string => randomBytes(24).toString("base64url");
 
 /** Starts a scan, or returns the recent one of the same target. */
