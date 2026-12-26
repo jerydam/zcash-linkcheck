@@ -84,7 +84,8 @@ function seedPhrases(text: string): SecretMatch[] {
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     const w = m[0].toLowerCase();
-    const gap = text.slice(last, m.index);
+    // Indentation doesn't count towards the distance: long phrases are often split over several lines of code.
+    const gap = text.slice(last, Math.min(m.index, last + 200)).replace(/\s+/g, " ");
     // Words may be split by spaces, commas, quotes, numbering or line breaks, but not by other words.
     if (run.length && (gap.length > 12 || !/^[\s,"'`.)\]:;|+\d-]+$/.test(gap))) flush();
     if (WORDS.has(w)) run.push({ w, start: m.index, end: re.lastIndex });

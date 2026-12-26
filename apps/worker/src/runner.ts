@@ -25,13 +25,17 @@ const LEASE_SECONDS = 400;
 const HARD_LIMIT = { url: 45_000, github: 120_000, local: 0 };
 const WEEK = "7 days";
 
+/** The only settings a scan process may see. No database address, no API keys. */
+export function childEnv(all: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const keep = ["PATH", "HOME", "LANG", "NODE_EXTRA_CA_CERTS", "ZLC_CHROMIUM", "ZLC_CHROMIUM_NO_SANDBOX"];
+  return Object.fromEntries(keep.flatMap((k) => (all[k] ? [[k, all[k]]] : [])));
+}
+
 /** Scans in a child process with a clean environment. */
 export const scanInChild: ScanFn = (target, height) =>
   new Promise((resolve, reject) => {
-    const keep = ["PATH", "HOME", "LANG", "NODE_EXTRA_CA_CERTS", "ZLC_CHROMIUM", "ZLC_CHROMIUM_NO_SANDBOX"];
-    const env = Object.fromEntries(keep.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
     const child = fork(new URL(import.meta.url.endsWith(".ts") ? "./scan-child.ts" : "./scan-child.js", import.meta.url), {
-      env,
+      env: childEnv() as NodeJS.ProcessEnv,
       execArgv: ["--max-old-space-size=512"],
       stdio: ["ignore", "ignore", "inherit", "ipc"],
       detached: true,

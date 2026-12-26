@@ -40,7 +40,11 @@ const INTEGRATIONS: { re: RegExp; subject: string; what: string }[] = [
     subject: "zcashd command",
     what: "code that starts zcashd",
   },
-  { re: /(?<![\w-])zcash-cli(?= +[-\w])/g, subject: "zcash-cli", what: "the zcashd command-line client" },
+  {
+    re: /(?<![\w-])zcash-cli(?= +(?:--?[a-z]|[$"'{]|(?:z_|get|list|send|import|dump|export|generate|validate|backup|encrypt|wallet|add|create|sign|decode|submit|estimate|verify|lock|key|set|invalidate|reconsider)\w*|stop\b|help\b|ping\b))/g,
+    subject: "zcash-cli",
+    what: "the zcashd command-line client",
+  },
   { re: /\bzcash-fetch-params\b/g, subject: "zcash-fetch-params", what: "a zcashd setup script" },
 ];
 

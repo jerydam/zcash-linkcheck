@@ -60,6 +60,17 @@ describe("false alarms from the benchmark", () => {
     expect(errors("infra/.env", `ETHEREUM_KEY=${wif(9)}\n${far}# Zcash`)).toEqual([]);
     expect(errors("infra/.env", `# Zcash\nKEY=${wif(9)}`)).toHaveLength(1);
   });
+  it("a sentence that mentions zcash-cli is not a command", () => {
+    expect(errors("src/args.rs", 'panic!("remove zcash-cli passthrough arguments")')).toEqual([]);
+    for (const c of ["zcash-cli getinfo", "zcash-cli -testnet z_listaddresses", 'zcash-cli "$@"']) expect(errors("run.sh", c)).toContain("ZLC009 zcash-cli");
+  });
+  it("finds a phrase split over lines of code, and skips lint baselines", () => {
+    const words =
+      "wish puppy smile loan doll curve hole maze file ginger hair nose key relax knife witness cannon grab despair throw review deal slush frame".split(" ");
+    const code = `// zcash\nval SEED =\n        "${words.slice(0, 19).join(" ")}" +\n            " ${words.slice(19).join(" ")}"`;
+    expect(errors("app/src/Demo.kt", code)).toEqual(["ZLC012 24-word seed phrase"]);
+    expect(errors("tools/detekt-baseline.xml", code)).toEqual([]);
+  });
   it("lists the most important place first", () => {
     const r = all([file("docs/a.md", `Format: ${ADDR.zs1}`), file("README.md", `Donate: ${ADDR.zs1}`)]);
     expect(r.findings[0]!.locations.map((l) => l.surface)).toEqual(["live_payment", "documentation"]);

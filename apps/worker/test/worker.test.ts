@@ -25,7 +25,7 @@ import {
   unsubscribe,
 } from "../src/monitors.ts";
 import { claim, enqueue, finish, holds, retry } from "../src/queue.ts";
-import { ScanTimeout, Worker, type WorkerConfig } from "../src/runner.ts";
+import { childEnv, scanInChild, ScanTimeout, Worker, type WorkerConfig } from "../src/runner.ts";
 import { createScan, getScan, optOutNames } from "../src/scans.ts";
 
 const H: HeightInfo = { height: 3_715_220, source: "supplied", asOf: "2026-12-26" };
@@ -464,6 +464,13 @@ describe("monitoring and alerts", () => {
       expect((await pool.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
     expect((await pool.query("select 1 from rate_limits where key like $1", [`%${u}%`])).rowCount).toBe(0);
   });
+});
+
+it("scans in a separate process that gets no secrets and still refuses private addresses", async () => {
+  expect(Object.keys(childEnv({ PATH: "/bin", DATABASE_URL: "x", RESEND_API_KEY: "x" }))).toEqual(["PATH"]);
+  const r = await scanInChild({ type: "url", url: "http://127.0.0.1/" }, H);
+  expect(r).toMatchObject({ status: "failed", findings: [], height: { height: H.height } });
+  expect(r.statusReason).toMatch(/private or reserved/);
 });
 
 it("runs as a loop and stops cleanly", async () => {

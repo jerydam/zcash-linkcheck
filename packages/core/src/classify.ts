@@ -4,7 +4,7 @@ import type { Document, Surface, Via } from "./types.ts";
  * Each pattern runs on a short, bounded string (a path, or a window of at most a few hundred characters).
  */
 const FIXTURE_DIR =
-  /(?:^|[/_.-])(?:tests?|__tests__|testing|testdata|test[-_]?data|test[-_]vectors?|vectors?|specs?|fixtures?|mocks?|__mocks__|snapshots?|__snapshots__|e2e|qa|regtest|emulators?|previews?)(?:[/_.-]|$)/i;
+  /(?:^|[/_.-])(?:tests?|__tests__|testing|testdata|test[-_]?data|test[-_]vectors?|vectors?|specs?|fixtures?|mocks?|__mocks__|snapshots?|__snapshots__|e2e|qa|regtest|emulators?|previews?|baseline)(?:[/_.-]|$)/i;
 /** Names such as androidTest/, WalletTests/ and AddressTest.kt, which have no separator before "Test". */
 const FIXTURE_CAMEL = /(?:^|\/)\w*[a-z0-9](?:Tests?|Fixtures?|Mocks?|Previews?)(?:\/|\.\w+$)|(?:^|\/)(?:Tests?|Mock|Fake)[A-Z]\w*\.\w+$/;
 /** Pictures of an app show whatever was on screen. Nobody is asked to scan them. */
