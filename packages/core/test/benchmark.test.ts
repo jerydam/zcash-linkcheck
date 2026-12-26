@@ -64,6 +64,10 @@ describe("false alarms from the benchmark", () => {
     expect(errors("src/args.rs", 'panic!("remove zcash-cli passthrough arguments")')).toEqual([]);
     for (const c of ["zcash-cli getinfo", "zcash-cli -testnet z_listaddresses", 'zcash-cli "$@"']) expect(errors("run.sh", c)).toContain("ZLC009 zcash-cli");
   });
+  it("companion images are not the zcashd image", () => {
+    expect(errors("ci.yml", "image: electriccoinco/zcashd-build:debian10\nimage: electriccoinco/zcashd_exporter:v0.3")).toEqual([]);
+    expect(errors("ci.yml", "image: electriccoinco/zcashd@sha256:9bd1")).toEqual(["ZLC009 electriccoinco/zcashd"]);
+  });
   it("finds a phrase split over lines of code, and skips lint baselines", () => {
     const words =
       "wish puppy smile loan doll curve hole maze file ginger hair nose key relax knife witness cannon grab despair throw review deal slush frame".split(" ");

@@ -27,7 +27,7 @@ const NEGATED =
 
 // "bin/zcashd" and the like are paths, not images. Image names are always lower case.
 const IMAGE =
-  /(?<![\w./-])(?:docker\.io\/|ghcr\.io\/)?(?!(?:s?bin|src|build|target|release|opt|usr|local)\/)[a-z0-9][a-z0-9._-]{0,60}\/zcashd(?::[\w.-]{1,60})?(?![\w/])/g;
+  /(?<![\w./-])(?:docker\.io\/|ghcr\.io\/)?(?!(?:s?bin|src|build|target|release|opt|usr|local)\/)[a-z0-9][a-z0-9._-]{0,60}\/zcashd(?::[\w.-]{1,60})?(?![\w/-])/g;
 const IMAGE_LINE = /\b(?:image|from|docker|podman|container|repository)\b/i;
 
 const INTEGRATIONS: { re: RegExp; subject: string; what: string }[] = [
