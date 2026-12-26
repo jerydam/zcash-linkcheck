@@ -1,0 +1,14 @@
+node_modules/
+dist/
+!packages/action/dist/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.local
+.local/
+benchmark-private/
+test-results/
+playwright-report/
+coverage/
+.linkcheck-out/

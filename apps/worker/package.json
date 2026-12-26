@@ -1,0 +1,19 @@
+{
+  "name": "@zcash-linkcheck/worker",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./db": "./src/db.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@zcash-linkcheck/core": "workspace:*",
+    "@zcash-linkcheck/fetchers": "workspace:*",
+    "pg": "8.23.1"
+  }
+}

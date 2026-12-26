@@ -1,0 +1,17 @@
+{
+  "name": "@zcash-linkcheck/core",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.5.1",
+    "@scure/base": "2.5.1",
+    "@scure/bip39": "2.5.0",
+    "htmlparser2": "12.0.0",
+    "zcash-send-guard": "2.5.0"
+  }
+}

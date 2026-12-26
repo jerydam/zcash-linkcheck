@@ -1,0 +1,84 @@
+{
+  "version": "2026-12-25.1",
+  "upgrades": [
+    {
+      "id": "canopy",
+      "name": "Canopy: Sprout closed to new funds",
+      "status": "active",
+      "network": "main",
+      "height": 1046400,
+      "date": "2020-11-18",
+      "affects": ["ZLC003"],
+      "sources": ["https://zips.z.cash/zip-0211", "https://zips.z.cash/zip-0251"],
+      "summary": "No new value can enter the Sprout pool, so Sprout addresses can no longer be paid from ordinary funds.",
+      "lastChecked": "2026-12-25",
+      "impact": "sprout"
+    },
+    {
+      "id": "zcashd-eol",
+      "name": "zcashd end of support",
+      "status": "active",
+      "network": "main",
+      "height": 3417100,
+      "date": "2026-07-18",
+      "affects": ["ZLC008", "ZLC009"],
+      "sources": ["https://zcash.github.io/zcash/user/end-of-life.html", "https://github.com/zcash/zcash/blob/master/src/deprecation.h"],
+      "summary": "Every zcashd node stopped at this block and refuses to restart.",
+      "lastChecked": "2026-12-25",
+      "impact": "zcashd"
+    },
+    {
+      "id": "nu6.3",
+      "name": "NU6.3: Ironwood",
+      "status": "active",
+      "network": "main",
+      "height": 3428143,
+      "date": "2026-07-28",
+      "affects": [],
+      "sources": ["https://zips.z.cash/zip-0258", "https://forum.zcashcommunity.com/t/56557"],
+      "summary": "Payments to Orchard receivers now land in the Ironwood pool. Existing unified addresses with an Orchard receiver keep working.",
+      "lastChecked": "2026-12-25",
+      "impact": null
+    },
+    {
+      "id": "nu7",
+      "name": "NU7: 25-second blocks",
+      "status": "active",
+      "network": "main",
+      "height": 3543405,
+      "date": null,
+      "affects": [],
+      "sources": ["https://zips.z.cash/zip-0218", "https://zips.z.cash/zip-0259"],
+      "summary": "Blocks arrive three times as often. Addresses are not affected.",
+      "lastChecked": "2026-12-25",
+      "impact": null
+    },
+    {
+      "id": "nu8",
+      "name": "NU8: Sapling closed to new funds",
+      "status": "active",
+      "network": "main",
+      "height": 3685000,
+      "date": "2026-12-17",
+      "affects": ["ZLC001", "ZLC002"],
+      "sources": ["https://zips.z.cash/zip-0219", "https://zips.z.cash/zip-0280", "https://github.com/ZcashFoundation/zebra/releases/tag/v8.0.0"],
+      "summary": "No new value can enter the Sapling pool, so a Sapling receiver can be paid only from funds that are already in Sapling.",
+      "lastChecked": "2026-12-25",
+      "impact": "sapling-first"
+    },
+    {
+      "id": "sapling-pause",
+      "name": "Proposed pause of all Sapling transactions",
+      "status": "proposed",
+      "network": "main",
+      "height": null,
+      "date": "2027-01-12",
+      "affects": ["ZLC011"],
+      "sources": ["https://forum.zcashcommunity.com/t/60414", "https://forum.zcashcommunity.com/t/60477", "https://github.com/zcash/zips/pull/1540"],
+      "summary": "A contested proposal to stop every Sapling transaction for a time, including payments between Sapling holders. Advisory polls close on 5 January 2027. No block height has been published and nothing is decided.",
+      "lastChecked": "2026-12-25",
+      "impact": "sapling-first",
+      "freezesPool": "sapling"
+    }
+  ]
+}

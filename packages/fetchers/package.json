@@ -1,0 +1,19 @@
+{
+  "name": "@zcash-linkcheck/fetchers",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@zcash-linkcheck/core": "workspace:*",
+    "jpeg-js": "0.4.4",
+    "jsqr": "1.4.0",
+    "omggif": "1.0.10",
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0",
+    "robots-parser": "3.1.2"
+  }
+}

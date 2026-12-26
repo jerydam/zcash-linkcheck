@@ -1,0 +1,51 @@
+# Sources
+
+Where a source disagrees with the project brief, the source wins. All were checked on **2026-12-25**.
+
+## Network rules
+
+| Fact                                                                                                 | Source                                                                                                                       | Result                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| NU8 activated on mainnet at block 3,685,000 (testnet 4,726,000)                                      | [ZIP 280](https://zips.z.cash/zip-0280), [Zebra 8.0.0 release](https://github.com/ZcashFoundation/zebra/releases/tag/v8.0.0) | Confirmed. Expected 03:22 UTC on 17 December 2026; the chain was at about 3,715,200 when checked. ZIP 280 is still marked Draft.               |
+| From NU8 no new value enters Sapling, and wallets must not fund Sapling outputs from outside Sapling | [ZIP 219](https://zips.z.cash/zip-0219)                                                                                      | Confirmed. Still marked Draft. Sapling-to-Sapling payments remain allowed.                                                                     |
+| Wallets should not create new unified addresses with a Sapling receiver                              | [ZIP 219](https://zips.z.cash/zip-0219)                                                                                      | Confirmed.                                                                                                                                     |
+| A sender must use the most preferred receiver it supports                                            | [ZIP 316](https://zips.z.cash/zip-0316)                                                                                      | Confirmed. Whether a wallet may fall back to the transparent receiver is open in [zcash/zips#1610](https://github.com/zcash/zips/issues/1610). |
+| `zu`/`tu` prefixes; expiry items 0xE0 (height) and 0xE1 (time)                                       | [ZIP 316](https://zips.z.cash/zip-0316)                                                                                      | Confirmed. Revision 2 is marked Draft. Viewing key prefixes are `uview`/`uivk` (Revision 0) and `uvf`/`uvi` (Revision 2).                      |
+| `zcash:` URI grammar                                                                                 | [ZIP 321](https://zips.z.cash/zip-0321)                                                                                      | Confirmed. Sprout recipients and memos to transparent recipients are not allowed.                                                              |
+| No new value into Sprout since Canopy, block 1,046,400                                               | [ZIP 211](https://zips.z.cash/zip-0211), [ZIP 251](https://zips.z.cash/zip-0251)                                             | Confirmed.                                                                                                                                     |
+| Orchard receivers are paid into the Ironwood pool since NU6.3, block 3,428,143                       | [ZIP 258](https://zips.z.cash/zip-0258), [forum announcement](https://forum.zcashcommunity.com/t/56557)                      | Confirmed. "Your address does not change."                                                                                                     |
+| Blocks are 25 seconds apart since NU7, block 3,543,405                                               | [ZIP 218](https://zips.z.cash/zip-0218), [ZIP 259](https://zips.z.cash/zip-0259)                                             | Added; not in the brief.                                                                                                                       |
+
+## zcashd
+
+| Fact                                              | Source                                                                                                                                                                 | Result                                                                                      |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| zcashd stopped on 18 July 2026 at block 3,417,100 | [zcashd End of Life page](https://zcash.github.io/zcash/user/end-of-life.html), [`deprecation.h`](https://github.com/zcash/zcash/blob/master/src/deprecation.h)        | Confirmed; the constants in the code give the same height.                                  |
+| Replacements                                      | [zcashd README](https://github.com/zcash/zcash)                                                                                                                        | Differs from the brief: Zebra and Zakura for the node, Zallet for the wallet.               |
+| Status of each wallet method                      | [Zallet status table](https://zcash.github.io/zallet/zcashd/rpc_status.html)                                                                                           | 61 rows, stored in `rules/rpc-methods.json`.                                                |
+| Methods Zallet really registers                   | [`methods.rs`](https://github.com/zcash/zallet/blob/60175376b95cbab0cb833b6d3258b236aba390c8/zallet-core/src/components/json_rpc/methods.rs) at `6017537` (2026-12-20) | No drift from the table. [Issue 884](https://github.com/zcash/zallet/issues/884) is closed. |
+
+## Proposed Sapling pause
+
+[Proposal](https://forum.zcashcommunity.com/t/60414), [poll explanation](https://forum.zcashcommunity.com/t/60477),
+[miner poll](https://forum.zcashcommunity.com/t/60513) and the
+[draft freeze ZIP](https://github.com/zcash/zips/pull/1540). Undecided when checked. The polls close on 5 January 2027
+and are non-binding, and no block height has been published. Stored as `proposed` with no height, so it can't produce an
+error and no freeze height is passed to `zcash-send-guard`.
+
+## Libraries
+
+[`zcash-send-guard`](https://www.npmjs.com/package/zcash-send-guard) 2.5.0 (MIT, no dependencies). README, types and
+decoder source read from the published package.
+
+## Test vectors
+
+From [zcash-test-vectors](https://github.com/zcash/zcash-test-vectors) at
+`6a879331667069e13b206aef42d8713fc9011ecf`: `unified_address`, `unified_address_r2`, `unified_full_viewing_keys`,
+`unified_incoming_viewing_keys`, `unified_viewing_keys_r2` and `zip_0320`. Copied unchanged into
+`packages/core/test/vectors/`. ZIP 321 examples come from the ZIP itself.
+
+## Block height sources
+
+Blockchair, CipherScan and the Hosh lightwalletd monitor each answered without a key when checked. See
+`rules/heights.json`.

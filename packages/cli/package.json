@@ -1,0 +1,27 @@
+{
+  "name": "zcash-linkcheck",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Find Zcash addresses, payment links and zcashd integrations that stopped working after network upgrades.",
+  "bin": {
+    "zcash-linkcheck": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./main": "./src/main.ts",
+    "./config": "./src/config.ts",
+    "./batch": "./src/batch.ts"
+  },
+  "devDependencies": {
+    "@zcash-linkcheck/core": "workspace:*",
+    "@zcash-linkcheck/fetchers": "workspace:*"
+  }
+}

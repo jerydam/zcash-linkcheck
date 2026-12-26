@@ -1,0 +1,6 @@
+pub fn parse() {}
+
+#[cfg(test)]
+mod tests {
+    const A: &str = "zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn";
+}

@@ -1,0 +1,4 @@
+services:
+  node:
+    image: bitcoin/bitcoin:28
+    command: bitcoind -daemon

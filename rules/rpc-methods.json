@@ -1,0 +1,355 @@
+{
+  "version": "2026-12-25",
+  "checked": "2026-12-25",
+  "zalletCommit": "60175376b95cbab0cb833b6d3258b236aba390c8",
+  "sources": [
+    "https://zcash.github.io/zallet/zcashd/rpc_status.html",
+    "https://github.com/zcash/zallet/blob/60175376b95cbab0cb833b6d3258b236aba390c8/zallet-core/src/components/json_rpc/methods.rs"
+  ],
+  "methods": [
+    {
+      "name": "addmultisigaddress",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "backupwallet",
+      "status": "not_planned",
+      "registered": false,
+      "replacement": "the `zallet backup` command"
+    },
+    {
+      "name": "dumpprivkey",
+      "status": "not_planned",
+      "registered": false
+    },
+    {
+      "name": "dumpwallet",
+      "status": "not_planned",
+      "registered": false
+    },
+    {
+      "name": "encryptwallet",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "nothing: Zallet always encrypts key material"
+    },
+    {
+      "name": "getbalance",
+      "status": "not_planned",
+      "registered": false,
+      "replacement": "z_getbalanceforaccount"
+    },
+    {
+      "name": "getnewaddress",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "z_getnewaccount and z_getaddressforaccount"
+    },
+    {
+      "name": "getrawchangeaddress",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "nothing: Zallet handles change internally"
+    },
+    {
+      "name": "getreceivedbyaddress",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "gettransaction",
+      "status": "not_planned",
+      "registered": false,
+      "replacement": "z_viewtransaction"
+    },
+    {
+      "name": "getunconfirmedbalance",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "getwalletinfo",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "importaddress",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "the `zallet import-address` command or z_importaddress"
+    },
+    {
+      "name": "importprivkey",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "importpubkey",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "z_importaddress"
+    },
+    {
+      "name": "importwallet",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "z_importkey per key, or `zallet migrate-zcashd-wallet`"
+    },
+    {
+      "name": "keypoolrefill",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "nothing: Zallet has no key pool"
+    },
+    {
+      "name": "listaddresses",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "listaddressgroupings",
+      "status": "not_planned",
+      "registered": false
+    },
+    {
+      "name": "listlockunspent",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "listreceivedbyaddress",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "listsinceblock",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "listtransactions",
+      "status": "not_yet",
+      "registered": false,
+      "replacement": "z_listtransactions"
+    },
+    {
+      "name": "listunspent",
+      "status": "not_planned",
+      "registered": false,
+      "replacement": "z_listunspent"
+    },
+    {
+      "name": "lockunspent",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "sendmany",
+      "status": "not_planned",
+      "registered": false,
+      "replacement": "z_sendmany or z_sendfromaccount"
+    },
+    {
+      "name": "sendtoaddress",
+      "status": "not_planned",
+      "registered": false,
+      "replacement": "z_sendfromaccount or z_sendmany"
+    },
+    {
+      "name": "settxfee",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "nothing: ZIP 317 fees are always used"
+    },
+    {
+      "name": "signmessage",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "walletconfirmbackup",
+      "status": "not_planned",
+      "registered": false,
+      "replacement": "the `zallet confirm-backup` command"
+    },
+    {
+      "name": "z_converttex",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_exportkey",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_exportviewingkey",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "z_exportwallet",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "z_getaddressforaccount",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "z_getbalance",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "z_getbalanceforaccount"
+    },
+    {
+      "name": "z_getbalanceforaccount",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_getbalanceforviewingkey",
+      "status": "not_planned",
+      "registered": false,
+      "replacement": "z_getbalanceforaccount"
+    },
+    {
+      "name": "z_getmigrationstatus",
+      "status": "omitted",
+      "registered": false
+    },
+    {
+      "name": "z_getnewaccount",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "z_getnewaddress",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "z_getnewaccount and z_getaddressforaccount"
+    },
+    {
+      "name": "z_getnotescount",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_getoperationresult",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_getoperationstatus",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_gettotalbalance",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_importkey",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "z_importviewingkey",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "z_importwallet",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "z_importkey per key, or `zallet migrate-zcashd-wallet`"
+    },
+    {
+      "name": "z_listaccounts",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "z_listaddresses",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "listaddresses"
+    },
+    {
+      "name": "z_listoperationids",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_listreceivedbyaddress",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "z_listunifiedreceivers",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_listunspent",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "z_mergetoaddress",
+      "status": "not_yet",
+      "registered": false
+    },
+    {
+      "name": "z_sendmany",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "z_setmigration",
+      "status": "omitted",
+      "registered": false
+    },
+    {
+      "name": "z_shieldcoinbase",
+      "status": "implemented",
+      "registered": true
+    },
+    {
+      "name": "z_viewtransaction",
+      "status": "altered",
+      "registered": true
+    },
+    {
+      "name": "zcbenchmark",
+      "status": "omitted",
+      "registered": false
+    },
+    {
+      "name": "zcsamplejoinsplit",
+      "status": "omitted",
+      "registered": false
+    },
+    {
+      "name": "createrawtransaction",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "the pczt_create, pczt_prove, pczt_sign, pczt_combine and pczt_extract methods"
+    },
+    {
+      "name": "fundrawtransaction",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "the pczt_create, pczt_prove, pczt_sign, pczt_combine and pczt_extract methods"
+    },
+    {
+      "name": "signrawtransaction",
+      "status": "omitted",
+      "registered": false,
+      "replacement": "the pczt_create, pczt_prove, pczt_sign, pczt_combine and pczt_extract methods"
+    }
+  ]
+}

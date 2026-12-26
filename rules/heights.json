@@ -1,0 +1,24 @@
+{
+  "lastKnown": {
+    "height": 3715220,
+    "date": "2026-12-25"
+  },
+  "tolerance": 30,
+  "sources": [
+    {
+      "name": "Blockchair",
+      "url": "https://api.blockchair.com/zcash/stats",
+      "path": ["data", "best_block_height"]
+    },
+    {
+      "name": "CipherScan",
+      "url": "https://api.mainnet.cipherscan.app/api/network/stats",
+      "path": ["mining", "hashrateEstimate", "tipHeight"]
+    },
+    {
+      "name": "Hosh",
+      "url": "https://hosh.zec.rocks/api/v0/zec.json",
+      "path": ["servers", "*", "height"]
+    }
+  ]
+}

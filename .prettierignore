@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+fixtures/
+packages/core/test/vectors/
+packages/action/dist/
+.next/
+dist/
+benchmark-private/
+test-results/
+playwright-report/

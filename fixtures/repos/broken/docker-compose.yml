@@ -1,0 +1,4 @@
+services:
+  node:
+    image: electriccoinco/zcashd:v6.1.0
+    ports: ['8232:8232']
