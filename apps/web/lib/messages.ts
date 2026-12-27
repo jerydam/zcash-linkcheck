@@ -292,7 +292,7 @@ export const privacy: { title: string; lead: string; sections: Block[] } = {
     { h: "Cookies", p: ["We set cookies only when you sign in, and only to keep you signed in. There is no advertising and no tracking."] },
     {
       h: "Who else handles data",
-      list: ["Supabase stores the database and handles sign-in.", "Resend sends the emails.", "Vercel runs the website and Koyeb runs the scanner."],
+      list: ["Supabase stores the database and handles sign-in.", "Resend sends the emails.", "Vercel runs the website and Render runs the scanner."],
     },
   ],
 };

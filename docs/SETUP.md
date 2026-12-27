@@ -1,7 +1,7 @@
 # Setup
 
 `pnpm dev` needs none of this. These steps put the service online. Only the first three points of step 1 are done. The steps
-for Supabase, Resend, Vercel and Koyeb have only been tested against local stand-ins, so test each part as you go.
+for Supabase, Resend, Vercel and Render have only been tested against local stand-ins, so test each part as you go.
 
 ## 1. GitHub
 
@@ -15,7 +15,8 @@ for Supabase, Resend, Vercel and Koyeb have only been tested against local stand
 
 ## 2. Supabase: database and sign-in
 
-1. Create a project. Use a region near the website and the worker.
+1. Create a project. Use West EU (Ireland), `eu-west-1`. The website runs in Dublin
+   ([vercel.json](../apps/web/vercel.json)) and the worker in Frankfurt.
 2. Apply the migration: `npx supabase link --project-ref <ref>`, then `npx supabase db push`.
 3. `DATABASE_URL`: **Connect > Transaction pooler**. Keep it on the server; it has full access.
 4. `DATABASE_CA`: download the certificate under **Database settings > SSL** and use its text.
@@ -36,13 +37,17 @@ for Supabase, Resend, Vercel and Koyeb have only been tested against local stand
 1. Verify your sending domain, with SPF, DKIM and DMARC.
 2. `RESEND_API_KEY`: a key with sending access only. `ALERT_FROM`: a sender on that domain.
 
-## 4. Koyeb: worker
+## 4. Render: worker
 
-1. Create a service from the repo with `apps/worker/Dockerfile` and the repo root as build context.
-2. Set `DATABASE_URL`, `DATABASE_CA`, `SITE_URL`, `RESEND_API_KEY`, `ALERT_FROM`.
-3. Health check: HTTP on port 8000, path `/healthz`.
-4. Use exactly **one instance** with at least 1 GB of memory, and turn off scaling to zero. A second instance would break the
-   limit of one request a second per site.
+[render.yaml](../render.yaml) describes the service: Frankfurt, 2 GB of memory, one instance, health check on `/healthz`, and a new
+deploy only after CI passes.
+
+1. In Render, choose **New > Blueprint** and pick this repo.
+2. Fill in `DATABASE_URL`, `DATABASE_CA`, `SITE_URL`, `RESEND_API_KEY` and `ALERT_FROM`. Render asks for them.
+3. Keep the plan at 2 GB (`1c-2g`, 25 dollars a month in December 2026). One scan with Chromium used about 430 MB when measured on
+   simple pages, so 512 MB is too little. The free plan also stops after 15 minutes without visitors, which would stop the weekly
+   checks.
+4. Keep exactly **one instance**. A second one would break the limit of one request a second per site.
 5. Scan a site that needs JavaScript. If the log shows that Chromium can't start its sandbox, read the trade-off in
    [SECURITY.md](SECURITY.md) before you set `ZLC_CHROMIUM_NO_SANDBOX=1`.
 
@@ -69,4 +74,4 @@ Run `pnpm build:bundles`, then `pnpm publish` in `packages/cli`.
   insert into opt_outs (target) values ('example.com');
   ```
 
-- **Privacy page:** it names Supabase, Resend, Vercel and Koyeb. Change `apps/web/lib/messages.ts` if you use others.
+- **Privacy page:** it names Supabase, Resend, Vercel and Render. Change `apps/web/lib/messages.ts` if you use others.

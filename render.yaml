@@ -1,0 +1,30 @@
+# The scan worker on Render. The website runs on Vercel. docs/SETUP.md explains every value.
+services:
+  - type: web # a web service, so that Render can watch /healthz
+    name: zcash-linkcheck-worker
+    runtime: docker
+    repo: https://github.com/jerydam/zcash-linkcheck
+    branch: main
+    dockerfilePath: ./apps/worker/Dockerfile
+    dockerContext: .
+    region: frankfurt # next to the database in Ireland
+    plan: 1c-2g # Chromium needs more than the 512 MB of the smaller plans
+    numInstances: 1 # a second one would break the limit of one request a second per site
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: WORKER_CONCURRENCY
+        value: "2"
+      # Render asks for these. They are never stored in the repo.
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_CA
+        sync: false
+      - key: SITE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: ALERT_FROM
+        sync: false
