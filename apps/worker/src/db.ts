@@ -5,6 +5,9 @@ export type Db = Pick<pg.PoolClient, "query">;
 
 pg.types.setTypeParser(20, Number); // bigint ids stay far below 2^53
 
+/** Hosting forms often want one line, with \n where the line breaks were. */
+export const pem = (value: string): string => value.trim().replace(/^"|"$/g, "").replaceAll("\\n", "\n");
+
 export function createPool(url: string, max = 5): Pool {
   const local = /@(?:127\.0\.0\.1|localhost)[:/]/.test(url);
   const pool = new pg.Pool({
@@ -15,7 +18,7 @@ export function createPool(url: string, max = 5): Pool {
     statement_timeout: 30_000,
     ...(local || /[?&]sslmode=/.test(url)
       ? {}
-      : { ssl: { rejectUnauthorized: true, ...(process.env["DATABASE_CA"] ? { ca: process.env["DATABASE_CA"] } : {}) } }),
+      : { ssl: { rejectUnauthorized: true, ...(process.env["DATABASE_CA"] ? { ca: pem(process.env["DATABASE_CA"]) } : {}) } }),
   });
   // An idle connection that drops must not take the process down.
   pool.on("error", (e) => console.error(`database: ${e.message}`));

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type Mail, startMail } from "../../../test/mocks.ts";
 import { sharedSql } from "../../../scripts/shared-schema.ts";
 import { startPostgres } from "../../../test/postgres.ts";
-import { allow, asUser, createPool, type Pool } from "../src/db.ts";
+import { allow, asUser, createPool, pem, type Pool } from "../src/db.ts";
 import { backoff, emailContent, sign, verify } from "../src/deliver.ts";
 import { compare, type Known } from "../src/diff.ts";
 import {
@@ -491,6 +491,11 @@ it("can share a database with another app, without reaching its data", async () 
     await own.end();
     await pool.query("drop table game_players");
   }
+});
+
+it("accepts a certificate on one line", () => {
+  const lines = "-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----";
+  for (const v of [lines, lines.replaceAll("\n", "\\n"), `"${lines.replaceAll("\n", "\\n")}"\n`]) expect(pem(v)).toBe(lines);
 });
 
 it("counts a whole IPv6 network as one visitor", () => {
