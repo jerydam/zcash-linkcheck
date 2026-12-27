@@ -93,6 +93,10 @@ Matches in documentation count as warnings. Matches in test files and old posts 
 end-to-end tests. Run `pnpm exec playwright install chromium` once before. [PLAN.md](PLAN.md) explains the structure,
 [docs/SOURCES.md](docs/SOURCES.md) the facts, and [docs/SECURITY.md](docs/SECURITY.md) the protections.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). False alarms and missed problems are the most useful reports.
+
 ## Credits
 
 Address decoding and the question "who can pay this?" come from

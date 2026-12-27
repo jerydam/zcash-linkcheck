@@ -8,6 +8,7 @@ next-env.d.ts
 .env.local
 .local/
 benchmark-private/
+grants-private/
 test-results/
 playwright-report/
 coverage/
