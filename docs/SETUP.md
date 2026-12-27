@@ -1,15 +1,16 @@
 # Setup
 
-`pnpm dev` needs none of this. These steps put the service online. Nothing here has been done yet, and the steps for
-Supabase, Resend, Vercel and Koyeb have only been tested against local stand-ins, so test each part as you go.
+`pnpm dev` needs none of this. These steps put the service online. Only the first three points of step 1 are done. The steps
+for Supabase, Resend, Vercel and Koyeb have only been tested against local stand-ins, so test each part as you go.
 
 ## 1. GitHub
 
-1. Create `jerydam/zcash-linkcheck` and push `main`. If the name or owner differs, change `homepage` in
+1. Done: the public repo `jerydam/zcash-linkcheck`. If the name or owner changes, change `homepage` in
    [packages/core/src/config.ts](../packages/core/src/config.ts), the address in `README.md` and the `uses:` line in
    `docs/examples/zcash-linkcheck.yml`, then run `pnpm build:bundles`.
-2. Turn on **Settings > Code security > Private vulnerability reporting**.
-3. Check that the CI run passes. It also builds the worker's container, which could not be tried on the development machine.
+2. Done: **Settings > Code security > Private vulnerability reporting** is on.
+3. Done: CI passes. It also builds the worker's container and checks that it starts as a normal user. No scan has run in the
+   container yet; step 4 covers that.
 4. Tag a release, so that people can pin the Action.
 
 ## 2. Supabase: database and sign-in

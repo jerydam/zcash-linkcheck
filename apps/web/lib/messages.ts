@@ -244,7 +244,7 @@ export const docs = (site: string): { title: string; lead: string; sections: Blo
         "The Action checks every push and pull request, and once a week. It needs no secrets. There is a complete workflow in docs/examples/zcash-linkcheck.yml.",
       ],
     },
-    { code: `- uses: actions/checkout@v4\n  with:\n    fetch-depth: 2\n- uses: ${APP.homepage.replace("https://github.com/", "")}@main` },
+    { code: `- uses: actions/checkout@v7\n  with:\n    fetch-depth: 2\n- uses: ${APP.homepage.replace("https://github.com/", "")}@main` },
     { h: "API", p: [`The full description is at ${site}/api/v1/openapi.json. Start a scan, then read it until its status is no longer queued or running.`] },
     { code: `curl -X POST ${site}/api/v1/scans -H 'content-type: application/json' -d '{"target":"example.com"}'\ncurl ${site}/api/v1/scans/<id>` },
     { p: ["Only the status complete means that everything was read. A partial scan without findings is not a clean result."] },
