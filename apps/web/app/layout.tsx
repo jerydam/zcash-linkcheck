@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { currentUser } from "../lib/auth.ts";
+import { currentUser, signInReady } from "../lib/auth.ts";
 import { m } from "../lib/messages.ts";
 import "./globals.css";
 
@@ -28,7 +28,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
               <Link href="/upgrades">{m.nav.upgrades}</Link>
               <Link href="/rules">{m.nav.rules}</Link>
               <Link href="/docs">{m.nav.docs}</Link>
-              <Link href={user ? "/dashboard" : "/login"}>{user ? m.nav.dashboard : m.nav.signIn}</Link>
+              {signInReady() && <Link href={user ? "/dashboard" : "/login"}>{user ? m.nav.dashboard : m.nav.signIn}</Link>}
             </nav>
           </div>
         </header>

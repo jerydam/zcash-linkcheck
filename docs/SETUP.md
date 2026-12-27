@@ -32,6 +32,18 @@ for Supabase, Resend, Vercel and Render have only been tested against local stan
 9. **Authentication > Rate limits**: raise the limits. All sign-ins come from the website's servers, so Supabase sees few
    addresses. The website has its own limits: 10 links per visitor and 5 per email address an hour.
 
+### Or share a database with another app
+
+A free Supabase account has room for two projects. To use a project that another app already has, don't run the migration. It would
+change the other app's tables. Instead:
+
+1. Run the output of `node scripts/shared-schema.ts` in the **SQL editor**. It creates the schema `linkcheck` and a role that can
+   use nothing else.
+2. Give the role a password there: `alter role linkcheck_app login password '...'`.
+3. `DATABASE_URL`: the transaction pooler address, with `linkcheck_app.<project-ref>` as user name and that password.
+4. Leave `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` empty. Accounts stay off, because both apps would share their users, and
+   deleting an account here would also delete it there. Scans, reports and the API work.
+
 ## 3. Resend: email
 
 1. Verify your sending domain, with SPF, DKIM and DMARC.

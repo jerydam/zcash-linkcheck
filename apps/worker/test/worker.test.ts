@@ -4,6 +4,7 @@ import type { Finding, HeightInfo, Report, Severity } from "@zcash-linkcheck/cor
 import type { NetPolicy, Target } from "@zcash-linkcheck/fetchers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type Mail, startMail } from "../../../test/mocks.ts";
+import { sharedSql } from "../../../scripts/shared-schema.ts";
 import { startPostgres } from "../../../test/postgres.ts";
 import { allow, asUser, createPool, type Pool } from "../src/db.ts";
 import { backoff, emailContent, sign, verify } from "../src/deliver.ts";
@@ -78,6 +79,7 @@ let next: (t: Target) => Promise<Report>;
 let worker: Worker;
 let events: string[] = [];
 
+let cfg: WorkerConfig;
 beforeAll(async () => {
   const p = await startPostgres();
   stopPg = p.stop;
@@ -93,7 +95,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => hook.listen(0, "127.0.0.1", r));
   hookPort = (hook.address() as AddressInfo).port;
-  const cfg: WorkerConfig = {
+  cfg = {
     pool,
     concurrency: 1,
     scan: (t) => next(t),
@@ -464,6 +466,31 @@ describe("monitoring and alerts", () => {
       expect((await pool.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
     expect((await pool.query("select 1 from rate_limits where key like $1", [`%${u}%`])).rowCount).toBe(0);
   });
+});
+
+it("can share a database with another app, without reaching its data", async () => {
+  await pool.query("create table game_players (name text); insert into game_players values ('someone')");
+  await pool.query(sharedSql());
+  await pool.query("alter role linkcheck_app login password 'test-only'");
+  const url = new URL((pool as unknown as { options: { connectionString: string } }).options.connectionString);
+  url.username = "linkcheck_app";
+  url.password = "test-only";
+  const own = createPool(url.href, 3);
+  try {
+    const { id } = await createScan(own, "https://shared.example/", { ipKey: "shared" }, policy);
+    const w = new Worker({ ...cfg, pool: own });
+    await w.tick();
+    expect(await w.runOne()).toBe(true);
+    expect(await getScan(own, id)).toMatchObject({ status: "complete" });
+    expect((await pool.query("select 1 from public.scans where public_id = $1", [id])).rowCount).toBe(0);
+    for (const t of ["public.game_players", "auth.users", "public.scans"])
+      await expect(own.query(`select * from ${t}`), t).rejects.toThrow(/permission denied/);
+    await expect(own.query("set role postgres")).rejects.toThrow(/permission denied/);
+    await expect(own.query("set role authenticated")).rejects.toThrow(/permission denied/);
+  } finally {
+    await own.end();
+    await pool.query("drop table game_players");
+  }
 });
 
 it("counts a whole IPv6 network as one visitor", () => {

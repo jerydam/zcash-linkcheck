@@ -4,7 +4,7 @@ import { addMonitor, deleteAccount, removeMonitor, saveReport, setBadge, setEmai
 import { createScan, UserError } from "@zcash-linkcheck/worker/scans";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { authClient, currentUser, requireUser } from "./auth.ts";
+import { authClient, currentUser, requireUser, signInReady } from "./auth.ts";
 import { m } from "./messages.ts";
 import { ipKey, policy, pool, siteUrl } from "./server.ts";
 import { wakeWorker } from "./wake.ts";
@@ -40,6 +40,7 @@ export async function startScan(_: FormState, form: FormData): Promise<FormState
 }
 
 export async function sendLink(_: FormState, form: FormData): Promise<FormState> {
+  if (!signInReady()) return { error: m.login.off };
   const email = text(form, "email").trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: m.login.bad, value: email };
   const key = await ipKey();
@@ -59,6 +60,7 @@ async function mailKey(email: string): Promise<string> {
 }
 
 export async function confirmLink(_: FormState, form: FormData): Promise<FormState> {
+  if (!signInReady()) return { error: m.login.off };
   const token = text(form, "token_hash");
   if (!/^[\w-]{20,200}$/.test(token)) return { error: m.login.expired };
   const { error } = await (await authClient()).auth.verifyOtp({ type: "email", token_hash: token });

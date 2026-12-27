@@ -6,7 +6,7 @@ import { Progress } from "../../../components/Progress.tsx";
 import { Report } from "../../../components/Report.tsx";
 import { day, Long, Safety } from "../../../components/ui.tsx";
 import { toggleSaved, watchFromReport } from "../../../lib/actions.ts";
-import { currentUser } from "../../../lib/auth.ts";
+import { currentUser, signInReady } from "../../../lib/auth.ts";
 import { m } from "../../../lib/messages.ts";
 import { pool } from "../../../lib/server.ts";
 
@@ -36,10 +36,12 @@ export default async function ScanPage({ params }: { params: Promise<{ id: strin
                 </button>
               </form>
             )}
-            <form action={watchFromReport}>
-              <input type="hidden" name="target" value={scan.target} />
-              <button>{m.scan.watch}</button>
-            </form>
+            {signInReady() && (
+              <form action={watchFromReport}>
+                <input type="hidden" name="target" value={scan.target} />
+                <button>{m.scan.watch}</button>
+              </form>
+            )}
           </div>
           <p className="hint">{m.scan.unlisted(day(scan.expiresAt))}</p>
         </>

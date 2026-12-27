@@ -140,6 +140,7 @@ export const m = {
   },
   login: {
     title: "Sign in",
+    off: "Accounts are not open yet. You can already check any site or repo without one.",
     lead: "We send you a link by email. No password.",
     email: "Email address",
     button: "Send link",

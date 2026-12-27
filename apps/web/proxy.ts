@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   headers.set("content-security-policy", csp);
   let response = NextResponse.next({ request: { headers } });
 
-  if (request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) {
+  if (process.env["SUPABASE_URL"] && process.env["SUPABASE_PUBLISHABLE_KEY"] && request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) {
     const auth = createServerClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!, {
       cookieOptions: { httpOnly: true, sameSite: "lax", secure: https, path: "/" },
       cookies: {

@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { env } from "./server.ts";
 
+/** Accounts are optional. Without these settings the website offers scans only. */
+export const signInReady = (): boolean => !!process.env["SUPABASE_URL"] && !!process.env["SUPABASE_PUBLISHABLE_KEY"];
+
 export async function authClient() {
   const jar = await cookies();
   return createServerClient(env("SUPABASE_URL"), env("SUPABASE_PUBLISHABLE_KEY"), {
@@ -29,6 +32,7 @@ export interface Person {
 
 /** Who is signed in, checked with the auth server and not just read from the cookie. */
 export const currentUser = cache(async (): Promise<Person | null> => {
+  if (!signInReady()) return null;
   const jar = await cookies();
   if (!jar.getAll().some((c) => c.name.startsWith("sb-"))) return null;
   const { data } = await (await authClient()).auth.getUser();
