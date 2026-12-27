@@ -15190,7 +15190,7 @@ import { appendFile, readFile as readFile2, writeFile } from "node:fs/promises";
 import { isAbsolute, join as join2, relative as relative2, resolve } from "node:path";
 import { promisify } from "node:util";
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0/node_modules/zcash-send-guard/site/lib/primitives.js
+// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/primitives.js
 var MASK64 = (1n << 64n) - 1n;
 var IV = [
   0x6a09e667f3bcc908n,
@@ -15492,7 +15492,7 @@ function base58CheckDecode(s) {
   return raw.subarray(-4).every((b, i) => b === sum[i]) ? payload.slice() : null;
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0/node_modules/zcash-send-guard/site/lib/curves.js
+// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/curves.js
 var IV32 = Uint32Array.from([1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225]);
 var SIGMA2 = [
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
@@ -15620,25 +15620,26 @@ var R_J = 0x0e7db4ea6533afa906673b0101343b00a6682093ccc81082d0970e5ed6f72cb7n;
 var modq = (x) => (x % Q + Q) % Q;
 var invq = (x) => modPow(x, Q - 2n, Q);
 var D_J = modq(-10240n * invq(10241n));
-var J_IDENTITY = { u: 0n, v: 1n };
-function jAdd(p, q) {
-  const t = modq(D_J * p.u * q.u * p.v * q.v);
-  return {
-    u: modq((p.u * q.v + p.v * q.u) * invq(modq(1n + t))),
-    v: modq((p.v * q.v + p.u * q.u) * invq(modq(1n - t)))
-  };
-}
 function jMul(p, k) {
-  let r = J_IDENTITY;
-  let a = p;
+  const add = (a2, b) => {
+    const A = modq((a2.y - a2.x) * (b.y - b.x));
+    const B = modq((a2.y + a2.x) * (b.y + b.x));
+    const C = modq(modq(2n * D_J * a2.t) * b.t);
+    const D = modq(2n * a2.z * b.z);
+    const E = B - A, F = D - C, G = D + C, H = B + A;
+    return { x: modq(E * F), y: modq(G * H), t: modq(E * H), z: modq(F * G) };
+  };
+  let r = { x: 0n, y: 1n, t: 0n, z: 1n };
+  let a = { x: p.u, y: p.v, t: modq(p.u * p.v), z: 1n };
   let e = k;
   while (e > 0n) {
     if (e & 1n)
-      r = jAdd(r, a);
-    a = jAdd(a, a);
+      r = add(r, a);
+    a = add(a, a);
     e >>= 1n;
   }
-  return r;
+  const zi = invq(r.z);
+  return { u: modq(r.x * zi), v: modq(r.y * zi) };
 }
 var jIsIdentity = (p) => p.u === 0n && p.v === 1n;
 function jubjubDecode(b) {
@@ -15690,7 +15691,7 @@ function orchardReceiverValid(raw) {
   return isSquare(y2, P);
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0/node_modules/zcash-send-guard/site/lib/decode.js
+// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/decode.js
 var TC = { P2PKH: 0, P2SH: 1, SAPLING: 2, ORCHARD: 3, PQ: 4, EXPIRY_HEIGHT: 224, EXPIRY_TIME: 225 };
 var ITEM_LEN = { 0: 20, 1: 20, 2: 43, 3: 43, 4: 33, 224: 4, 225: 8 };
 var MAX_FIELD = 33554432;
@@ -15864,7 +15865,7 @@ function decodeUnified(hrp, bytes, variant, prefix, network) {
   return out;
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0/node_modules/zcash-send-guard/site/lib/guard.js
+// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/guard.js
 var ACTIVATION = {
   nu5: { main: 1687104, test: 1842420 },
   nu6_3: { main: 3428143, test: 4134e3 },
@@ -16099,7 +16100,7 @@ function whoCanPay(address, ctx) {
   return out;
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0/node_modules/zcash-send-guard/site/lib/upgrade.js
+// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/upgrade.js
 var EPOCHS = {
   main: [
     { height: ACTIVATION.nu8.main, name: "NU8", branchId: 1122054290 },

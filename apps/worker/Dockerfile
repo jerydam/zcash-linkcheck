@@ -3,6 +3,7 @@ FROM node:24-bookworm-slim AS deps
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY patches patches
 COPY packages/core/package.json packages/core/
 COPY packages/fetchers/package.json packages/fetchers/
 COPY apps/worker/package.json apps/worker/

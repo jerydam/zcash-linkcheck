@@ -1,4 +1,5 @@
 import { fork } from "node:child_process";
+import { constants, setPriority } from "node:os";
 import { APP, type HeightInfo, REGISTRY, type Report } from "@zcash-linkcheck/core";
 import { currentHeight, HostLimiter, type NetPolicy, type Target } from "@zcash-linkcheck/fetchers";
 import { type Pool, tx } from "./db.ts";
@@ -40,6 +41,12 @@ export const scanInChild: ScanFn = (target, height) =>
       stdio: ["ignore", "ignore", "inherit", "ipc"],
       detached: true,
     });
+    try {
+      // A busy scan must not keep the health check waiting, or the host restarts the worker in the middle of it.
+      if (child.pid) setPriority(child.pid, constants.priority.PRIORITY_LOW);
+    } catch {
+      // Not allowed here. The scan still works.
+    }
     const killAll = () => {
       try {
         process.kill(-child.pid!, "SIGKILL"); // the whole group, so no browser is left behind

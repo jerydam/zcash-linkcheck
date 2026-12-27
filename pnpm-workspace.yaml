@@ -6,3 +6,5 @@ allowBuilds:
   "@embedded-postgres/linux-x64": true
   sharp: false
   unrs-resolver: false
+patchedDependencies:
+  zcash-send-guard@2.5.0: patches/zcash-send-guard@2.5.0.patch

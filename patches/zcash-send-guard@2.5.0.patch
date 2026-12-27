@@ -1,0 +1,72 @@
+diff --git a/dist/cjs/curves.js b/dist/cjs/curves.js
+index 63de69dd30006e7602f2fc408baa378469568a48..0cbd905389b54a8e7541228e74203ccec398c92e 100644
+--- a/dist/cjs/curves.js
++++ b/dist/cjs/curves.js
+@@ -153,16 +153,26 @@ function jAdd(p, q) {
+     };
+ }
+ function jMul(p, k) {
+-    let r = J_IDENTITY;
+-    let a = p;
++    // Extended coordinates (add-2008-hwcd-3, complete on Jubjub): one inversion in total instead of two per addition.
++    const add = (a, b) => {
++        const A = modq((a.y - a.x) * (b.y - b.x));
++        const B = modq((a.y + a.x) * (b.y + b.x));
++        const C = modq(modq(2n * D_J * a.t) * b.t);
++        const D = modq(2n * a.z * b.z);
++        const E = B - A, F = D - C, G = D + C, H = B + A;
++        return { x: modq(E * F), y: modq(G * H), t: modq(E * H), z: modq(F * G) };
++    };
++    let r = { x: 0n, y: 1n, t: 0n, z: 1n };
++    let a = { x: p.u, y: p.v, t: modq(p.u * p.v), z: 1n };
+     let e = k;
+     while (e > 0n) {
+         if (e & 1n)
+-            r = jAdd(r, a);
+-        a = jAdd(a, a);
++            r = add(r, a);
++        a = add(a, a);
+         e >>= 1n;
+     }
+-    return r;
++    const zi = invq(r.z);
++    return { u: modq(r.x * zi), v: modq(r.y * zi) };
+ }
+ const jIsIdentity = (p) => p.u === 0n && p.v === 1n;
+ /** abst_J: 32 bytes (v little-endian, sign of u in bit 255) to a point, or null for ⊥ or a non-canonical encoding. */
+diff --git a/site/lib/curves.js b/site/lib/curves.js
+index b04ad3d67baaeb65a03b020f30374bbaa91333b3..c471aa1a969f467bba5c5c024631625659fced3d 100644
+--- a/site/lib/curves.js
++++ b/site/lib/curves.js
+@@ -146,16 +146,26 @@ function jAdd(p, q) {
+     };
+ }
+ function jMul(p, k) {
+-    let r = J_IDENTITY;
+-    let a = p;
++    // Extended coordinates (add-2008-hwcd-3, complete on Jubjub): one inversion in total instead of two per addition.
++    const add = (a, b) => {
++        const A = modq((a.y - a.x) * (b.y - b.x));
++        const B = modq((a.y + a.x) * (b.y + b.x));
++        const C = modq(modq(2n * D_J * a.t) * b.t);
++        const D = modq(2n * a.z * b.z);
++        const E = B - A, F = D - C, G = D + C, H = B + A;
++        return { x: modq(E * F), y: modq(G * H), t: modq(E * H), z: modq(F * G) };
++    };
++    let r = { x: 0n, y: 1n, t: 0n, z: 1n };
++    let a = { x: p.u, y: p.v, t: modq(p.u * p.v), z: 1n };
+     let e = k;
+     while (e > 0n) {
+         if (e & 1n)
+-            r = jAdd(r, a);
+-        a = jAdd(a, a);
++            r = add(r, a);
++        a = add(a, a);
+         e >>= 1n;
+     }
+-    return r;
++    const zi = invq(r.z);
++    return { u: modq(r.x * zi), v: modq(r.y * zi) };
+ }
+ const jIsIdentity = (p) => p.u === 0n && p.v === 1n;
+ /** abst_J: 32 bytes (v little-endian, sign of u in bit 255) to a point, or null for ⊥ or a non-canonical encoding. */

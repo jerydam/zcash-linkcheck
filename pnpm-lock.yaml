@@ -181,6 +181,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  zcash-send-guard@2.5.0: 009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9
+
 importers:
 
   .:
@@ -330,7 +333,7 @@ importers:
         version: 12.0.0
       zcash-send-guard:
         specifier: 2.5.0
-        version: 2.5.0
+        version: 2.5.0(patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9)
 
   packages/fetchers:
     dependencies:
@@ -3450,4 +3453,4 @@ snapshots:
 
   yocto-queue@0.1.0: {}
 
-  zcash-send-guard@2.5.0: {}
+  zcash-send-guard@2.5.0(patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9): {}
