@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { authClient, currentUser, requireUser } from "./auth.ts";
 import { m } from "./messages.ts";
 import { ipKey, policy, pool, siteUrl } from "./server.ts";
+import { wakeWorker } from "./wake.ts";
 
 export interface FormState {
   ok?: string;
@@ -31,6 +32,7 @@ export async function startScan(_: FormState, form: FormData): Promise<FormState
   try {
     const user = await currentUser();
     id = (await createScan(pool(), target, { ipKey: await ipKey(), userId: user?.id }, policy())).id;
+    wakeWorker();
   } catch (e) {
     return explain(e, target);
   }
@@ -74,6 +76,7 @@ export async function watch(_: FormState, form: FormData): Promise<FormState> {
   const target = text(form, "target");
   try {
     await addMonitor(pool(), user.id, target, policy());
+    wakeWorker();
   } catch (e) {
     return explain(e, target);
   }
@@ -84,6 +87,7 @@ export async function watchFromReport(form: FormData): Promise<void> {
   const user = await requireUser();
   try {
     await addMonitor(pool(), user.id, text(form, "target"), policy());
+    wakeWorker();
   } catch (e) {
     if (!(e instanceof UserError)) throw e; // already watched, or the list is full: the list shows both
   }

@@ -20,10 +20,11 @@ const worker = new Worker({
   height: cachedHeight(),
   log,
   siteUrl: need("SITE_URL").replace(/\/$/, ""),
-  resendKey: need("RESEND_API_KEY"),
+  resendKey: process.env["RESEND_API_KEY"] ?? "",
   resendUrl: "https://api.resend.com",
-  from: need("ALERT_FROM"),
+  from: process.env["ALERT_FROM"] ?? "",
 });
+if (!process.env["RESEND_API_KEY"] || !process.env["ALERT_FROM"]) log("alert emails are off: RESEND_API_KEY or ALERT_FROM is not set");
 worker.start();
 
 const health = http

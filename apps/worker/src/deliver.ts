@@ -113,6 +113,7 @@ export async function deliver(pool: Pool, job: Job, cfg: DeliveryConfig): Promis
   if (!wanted) return void (await record("cancelled", "turned off before it was sent"));
   try {
     if (d.channel === "email") {
+      if (!cfg.resendKey || !cfg.from) throw new PermanentError("email is not set up on this server");
       const page = `${cfg.siteUrl}/unsubscribe?token=${d.unsubscribe_token}`;
       const oneClick = `${cfg.siteUrl}/api/v1/unsubscribe?token=${d.unsubscribe_token}`;
       const res = await fetch(`${cfg.resendUrl}/emails`, {

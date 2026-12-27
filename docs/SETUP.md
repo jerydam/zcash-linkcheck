@@ -39,23 +39,30 @@ for Supabase, Resend, Vercel and Render have only been tested against local stan
 
 ## 4. Render: worker
 
-[render.yaml](../render.yaml) describes the service: Frankfurt, 2 GB of memory, one instance, health check on `/healthz`, and a new
-deploy only after CI passes.
+[render.yaml](../render.yaml) describes the service: Frankfurt, the free plan, health check on `/healthz`, and a new deploy only
+after CI passes.
 
 1. In Render, choose **New > Blueprint** and pick this repo.
-2. Fill in `DATABASE_URL`, `DATABASE_CA`, `SITE_URL`, `RESEND_API_KEY` and `ALERT_FROM`. Render asks for them.
-3. Keep the plan at 2 GB (`1c-2g`, 25 dollars a month in December 2026). One scan with Chromium used about 430 MB when measured on
-   simple pages, so 512 MB is too little. The free plan also stops after 15 minutes without visitors, which would stop the weekly
-   checks.
-4. Keep exactly **one instance**. A second one would break the limit of one request a second per site.
-5. Scan a site that needs JavaScript. If the log shows that Chromium can't start its sandbox, read the trade-off in
-   [SECURITY.md](SECURITY.md) before you set `ZLC_CHROMIUM_NO_SANDBOX=1`.
+2. Fill in `DATABASE_URL`, `DATABASE_CA` and `SITE_URL`. Leave `RESEND_API_KEY` and `ALERT_FROM` empty until step 3 is done; scans
+   and webhooks work without them.
+3. Use the service's address as `WORKER_URL` on the website.
+
+What the free plan means:
+
+- The worker sleeps after 15 minutes without visitors. The website wakes it for every new scan and once a day, so a scan can take
+  a minute or two longer to start, and alerts can be up to a day late.
+- It has 512 MB of memory. One scan with Chromium used about 430 MB on simple pages, so Chromium is off. Pages that need
+  JavaScript are listed as not checked.
+
+For always-on scans with Chromium, use plan `1c-2g` (25 dollars a month in December 2026) and delete the `ZLC_CHROMIUM` lines. If the log
+then shows that Chromium can't start its sandbox, read the trade-off in [SECURITY.md](SECURITY.md) before you set
+`ZLC_CHROMIUM_NO_SANDBOX=1`. Keep one instance on any plan: a second one would break the limit of one request a second per site.
 
 ## 5. Vercel: website
 
 1. Import the repo with `apps/web` as root directory, and allow files outside it.
-2. Set `DATABASE_URL`, `DATABASE_CA`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `IP_HASH_SECRET`
-   (`openssl rand -base64 32`).
+2. Set `DATABASE_URL`, `DATABASE_CA`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `WORKER_URL`.
+   Create `IP_HASH_SECRET` and `CRON_SECRET` with `openssl rand -base64 32`, a different value for each.
 3. On another host, set `CLIENT_IP_HEADER` to a header that your proxy overwrites. Otherwise all visitors share one limit, or
    can get around it.
 

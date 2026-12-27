@@ -128,6 +128,16 @@ test("API: starts a scan once, reports status, and explains errors", async ({ re
   expect(codes.filter((c) => c === 429)).toHaveLength(1);
 });
 
+test("a new scan wakes the worker, and the daily call needs its secret", async ({ page, request }) => {
+  const calls = async () => Number(await (await request.get("http://127.0.0.1:54333/count")).text());
+  const before = await calls();
+  await scan(page, site("clean", "/donate"));
+  await expect.poll(calls).toBeGreaterThan(before);
+  expect((await request.get("/api/cron/wake")).status()).toBe(401);
+  expect((await request.get("/api/cron/wake", { headers: { authorization: "Bearer wrong" } })).status()).toBe(401);
+  expect((await request.get("/api/cron/wake", { headers: { authorization: "Bearer local-only" } })).status()).toBe(200);
+});
+
 test("sign in, watch, get an alert, show a badge, unsubscribe and delete the account", async ({ page, request }) => {
   const email = "owner@example.com";
   const set = (path: string) =>
@@ -143,7 +153,7 @@ test("sign in, watch, get an alert, show a badge, unsubscribe and delete the acc
   await signIn(page, request, email);
   await page.getByLabel("Watch a site or repo").fill(site("changing"));
   await page.getByRole("button", { name: "Add" }).click();
-  await expect(page.getByText("The first check starts within a minute")).toBeVisible();
+  await expect(page.getByText("The first check starts within a few minutes")).toBeVisible();
   await expect(async () => {
     await page.reload();
     await expect(page.locator(".state.good")).toHaveText("No problems", { timeout: 500 });

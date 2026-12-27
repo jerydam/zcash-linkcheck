@@ -1,6 +1,7 @@
 import { createScan, UserError } from "@zcash-linkcheck/worker/scans";
 import { currentUser } from "../../../../lib/auth.ts";
 import { ipKey, policy, pool, siteUrl } from "../../../../lib/server.ts";
+import { wakeWorker } from "../../../../lib/wake.ts";
 
 const fail = (status: number, code: string, message: string) => Response.json({ error: { code, message } }, { status });
 
@@ -16,6 +17,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const user = await currentUser();
     const { id, reused } = await createScan(pool(), target, { ipKey: await ipKey(), userId: user?.id }, policy());
+    if (!reused) wakeWorker();
     return Response.json({ id, url: `${siteUrl()}/scan/${id}`, apiUrl: `${siteUrl()}/api/v1/scans/${id}` }, { status: reused ? 200 : 202 });
   } catch (e) {
     if (e instanceof UserError) return fail(e.status, e.code, e.message);

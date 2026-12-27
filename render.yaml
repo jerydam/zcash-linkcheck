@@ -8,15 +8,17 @@ services:
     dockerfilePath: ./apps/worker/Dockerfile
     dockerContext: .
     region: frankfurt # next to the database in Ireland
-    plan: 1c-2g # Chromium needs more than the 512 MB of the smaller plans
-    numInstances: 1 # a second one would break the limit of one request a second per site
+    plan: free # 512 MB, and it sleeps after 15 minutes without visitors. The website wakes it.
     healthCheckPath: /healthz
     autoDeployTrigger: checksPass
     envVars:
       - key: PORT
         value: "8000"
       - key: WORKER_CONCURRENCY
-        value: "2"
+        value: "1"
+      # Chromium doesn't fit in 512 MB. With 2 GB (plan 1c-2g), delete these two lines.
+      - key: ZLC_CHROMIUM
+        value: "off"
       # Render asks for these. They are never stored in the repo.
       - key: DATABASE_URL
         sync: false

@@ -1,6 +1,7 @@
 // Runs everything on this machine: Postgres, sign-in, email, example sites, worker and website.
 //   pnpm dev            website with live reload
 //   node scripts/dev.ts --built   the production build, as the end-to-end tests use it
+import http from "node:http";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -67,6 +68,10 @@ const worker = new Worker({
 });
 worker.start();
 
+// Stands in for the worker's health page, which the website calls to wake a sleeping worker.
+let wakes = 0;
+const health = http.createServer((req, res) => void res.end(String(req.url === "/healthz" ? ++wakes : wakes))).listen(54333, "127.0.0.1");
+
 Object.assign(process.env, {
   NODE_ENV: built ? "production" : "development",
   DATABASE_URL: db.url,
@@ -74,6 +79,8 @@ Object.assign(process.env, {
   SUPABASE_URL: auth.url,
   SUPABASE_PUBLISHABLE_KEY: "local",
   IP_HASH_SECRET: "local-only",
+  WORKER_URL: "http://127.0.0.1:54333",
+  CRON_SECRET: "local-only",
   CLIENT_IP_HEADER: "x-test-ip",
 });
 const dir = join(import.meta.dirname, "../apps/web");
@@ -84,17 +91,18 @@ const next = createRequire(join(dir, "package.json"))("next") as (o: { dev: bool
 };
 const app = next({ dev: !built, dir, hostname: "localhost", port: PORT.web });
 await app.prepare();
-const { createServer } = await import("node:http");
 const handle = app.getRequestHandler();
-const server = createServer((req, res) => void handle(req, res)).listen(PORT.web, "localhost", () => {
-  console.log(`
+const server = http
+  .createServer((req, res) => void handle(req, res))
+  .listen(PORT.web, "localhost", () => {
+    console.log(`
 Website        ${siteUrl}
 Example sites  http://broken.test:${PORT.sites}  http://clean.test:${PORT.sites}  http://qr-only.test:${PORT.sites}
                http://changing.test:${PORT.sites} (these names work only inside this tool)
 Sent emails    ${mail.url} (sign-in links arrive here)
 
 Press Ctrl+C to stop. Everything is thrown away.`);
-});
+  });
 
 let stopping = false;
 const stop = async () => {
@@ -107,6 +115,7 @@ const stop = async () => {
   await (globalThis as { zlcPool?: { end(): Promise<void> } }).zlcPool?.end();
   await auth.close();
   mail.close();
+  health.close();
   await sites.close();
   await db.stop();
   process.exit(0);

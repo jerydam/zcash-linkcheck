@@ -61,7 +61,7 @@ export const m = {
   },
   scan: {
     titleRunning: "Checking",
-    queued: "Waiting to start. This usually takes a few seconds.",
+    queued: "Waiting to start. This usually takes a few seconds, or up to two minutes if the scanner was asleep.",
     running: "Reading the site. This can take up to half a minute, because we ask for one page a second. Repos can take longer.",
     pollFailed: "We lost the connection. Trying again…",
     noScript: "This page updates by itself with JavaScript on. Without it, reload to see the result.",
@@ -161,7 +161,7 @@ export const m = {
     add: "Watch a site or repo",
     addButton: "Add",
     busy: "Working…",
-    added: "Added. The first check starts within a minute.",
+    added: "Added. The first check starts within a few minutes.",
     count: (n: number, max: number) => `${n} of ${max} used`,
     empty: "Nothing here yet. Add a site or repo that shows your Zcash address.",
     never: "Not checked yet",
