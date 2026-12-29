@@ -50,4 +50,4 @@ name a third party's site or repo in public if it has a problem that isn't fixed
 
 ## Dependencies
 
-Every new dependency needs a reason. Changes to a dependency live in `patches/` and are offered to its authors.
+Every new dependency needs a reason. Changes to a dependency are offered to its authors.

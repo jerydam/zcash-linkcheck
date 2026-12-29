@@ -36,7 +36,7 @@ error and no freeze height is passed to `zcash-send-guard`.
 
 ## Libraries
 
-[`zcash-send-guard`](https://www.npmjs.com/package/zcash-send-guard) 2.5.0 (MIT, no dependencies). README, types and
+[`zcash-send-guard`](https://www.npmjs.com/package/zcash-send-guard) 2.6.1 (MIT, no dependencies). README, types and
 decoder source read from the published package.
 
 ## Test vectors

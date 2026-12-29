@@ -15190,7 +15190,7 @@ import { appendFile, readFile as readFile2, writeFile } from "node:fs/promises";
 import { isAbsolute, join as join2, relative as relative2, resolve } from "node:path";
 import { promisify } from "node:util";
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/primitives.js
+// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/primitives.js
 var MASK64 = (1n << 64n) - 1n;
 var IV = [
   0x6a09e667f3bcc908n,
@@ -15492,7 +15492,7 @@ function base58CheckDecode(s) {
   return raw.subarray(-4).every((b, i) => b === sum[i]) ? payload.slice() : null;
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/curves.js
+// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/curves.js
 var IV32 = Uint32Array.from([1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225]);
 var SIGMA2 = [
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
@@ -15581,98 +15581,168 @@ function modPow(base, exp, m2) {
   return r;
 }
 var isSquare = (x, m2) => x % m2 === 0n || modPow(x, (m2 - 1n) / 2n, m2) === 1n;
-function sqrtMod(x, m2) {
-  const a = (x % m2 + m2) % m2;
-  if (a === 0n)
-    return 0n;
-  if (!isSquare(a, m2))
-    return null;
-  let s = 0n;
-  let t = m2 - 1n;
-  while ((t & 1n) === 0n) {
-    t >>= 1n;
-    s++;
-  }
+var Q = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001n;
+var R_J = 0x0e7db4ea6533afa906673b0101343b00a6682093ccc81082d0970e5ed6f72cb7n;
+var modq = (x) => {
+  const r = x % Q;
+  return r < 0n ? r + Q : r;
+};
+var invq = (x) => modPow(x, Q - 2n, Q);
+var D_J = modq(-10240n * invq(10241n));
+var D2_J = modq(2n * D_J);
+var S_Q = 32;
+var T_Q = Q - 1n >> BigInt(S_Q);
+var Z_POW = (() => {
   let z = 2n;
-  while (isSquare(z, m2))
+  while (modPow(z, (Q - 1n) / 2n, Q) === 1n)
     z++;
-  let c = modPow(z, t, m2);
-  let r = modPow(a, (t + 1n) / 2n, m2);
-  let tt = modPow(a, t, m2);
-  let k = s;
-  while (tt !== 1n) {
-    let i = 0n;
-    let t2 = tt;
-    while (t2 !== 1n) {
-      t2 = t2 * t2 % m2;
+  const out = [modPow(z, T_Q, Q)];
+  for (let k = 1; k <= S_Q; k++)
+    out.push(out[k - 1] ** 2n % Q);
+  return out;
+})();
+var W_STEPS = (() => {
+  const e = (T_Q - 1n) / 2n;
+  const bits = e.toString(2);
+  const steps = [];
+  let i = 0, sq = 0;
+  while (i < bits.length) {
+    if (bits[i] === "0") {
+      sq++;
       i++;
+      continue;
     }
-    const b = modPow(c, 1n << k - i - 1n, m2);
-    r = r * b % m2;
-    c = b * b % m2;
-    tt = tt * c % m2;
-    k = i;
+    let j = Math.min(i + 5, bits.length);
+    while (bits[j - 1] === "0")
+      j--;
+    steps.push([sq + (j - i), parseInt(bits.slice(i, j), 2)]);
+    sq = 0;
+    i = j;
+  }
+  if (sq)
+    steps.push([sq, 0]);
+  return steps;
+})();
+function powHalfT(a) {
+  const a2 = a * a % Q;
+  const odd = [a];
+  for (let i = 1; i < 16; i++)
+    odd.push(odd[i - 1] * a2 % Q);
+  let r = 1n;
+  for (const [sq, d] of W_STEPS) {
+    for (let k = 0; k < sq; k++)
+      r = r * r % Q;
+    if (d)
+      r = r * odd[d - 1 >> 1] % Q;
   }
   return r;
 }
-var Q = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001n;
-var R_J = 0x0e7db4ea6533afa906673b0101343b00a6682093ccc81082d0970e5ed6f72cb7n;
-var modq = (x) => (x % Q + Q) % Q;
-var invq = (x) => modPow(x, Q - 2n, Q);
-var D_J = modq(-10240n * invq(10241n));
-function jMul(p, k) {
-  const add = (a2, b) => {
-    const A = modq((a2.y - a2.x) * (b.y - b.x));
-    const B = modq((a2.y + a2.x) * (b.y + b.x));
-    const C = modq(modq(2n * D_J * a2.t) * b.t);
-    const D = modq(2n * a2.z * b.z);
-    const E = B - A, F = D - C, G = D + C, H = B + A;
-    return { x: modq(E * F), y: modq(G * H), t: modq(E * H), z: modq(F * G) };
-  };
-  let r = { x: 0n, y: 1n, t: 0n, z: 1n };
-  let a = { x: p.u, y: p.v, t: modq(p.u * p.v), z: 1n };
-  let e = k;
-  while (e > 0n) {
-    if (e & 1n)
-      r = add(r, a);
-    a = add(a, a);
-    e >>= 1n;
+function sqrtQ(a) {
+  if (a === 0n)
+    return 0n;
+  const w = powHalfT(a);
+  let x = a * w % Q;
+  let b = x * w % Q;
+  let k = 0;
+  let m2 = S_Q;
+  while (b !== 1n) {
+    let i = 0;
+    let b2 = b;
+    while (b2 !== 1n) {
+      b2 = b2 * b2 % Q;
+      i++;
+      if (i === m2)
+        return null;
+    }
+    const t = Z_POW[k + m2 - i - 1];
+    k += m2 - i;
+    x = x * t % Q;
+    b = b * Z_POW[k] % Q;
+    m2 = i;
   }
-  const zi = invq(r.z);
-  return { u: modq(r.x * zi), v: modq(r.y * zi) };
+  return x;
 }
-var jIsIdentity = (p) => p.u === 0n && p.v === 1n;
-function jubjubDecode(b) {
+function jAdd(p, q) {
+  const A = (p.y - p.x) * (q.y - q.x) % Q;
+  const B = (p.y + p.x) * (q.y + q.x) % Q;
+  const C = D2_J * p.t % Q * q.t % Q;
+  const D = 2n * p.z * q.z % Q;
+  const E = B - A, F = D - C, G = D + C, H = B + A;
+  return { x: modq(E * F), y: modq(G * H), z: modq(F * G), t: modq(E * H) };
+}
+function jDbl(p, needT) {
+  const A = p.x * p.x % Q;
+  const B = p.y * p.y % Q;
+  const C = 2n * p.z * p.z % Q;
+  const s = p.x + p.y;
+  const E = (s * s - A - B) % Q;
+  const G = B - A, F = G - C, H = -A - B;
+  return { x: modq(E * F), y: modq(G * H), z: modq(F * G), t: needT ? modq(E * H) : 0n };
+}
+var jNeg = (p) => ({ x: p.x === 0n ? 0n : Q - p.x, y: p.y, z: p.z, t: p.t === 0n ? 0n : Q - p.t });
+var jIsIdentity = (p) => p.x === 0n && p.y === p.z;
+var R_WNAF = (() => {
+  const out = [];
+  let k = R_J;
+  while (k > 0n) {
+    let d = 0;
+    if (k & 1n) {
+      d = Number(k & 31n);
+      if (d > 16)
+        d -= 32;
+      k -= BigInt(d);
+    }
+    out.push(d);
+    k >>= 1n;
+  }
+  return out.reverse();
+})();
+function jMulR(p) {
+  const p2 = jDbl(p, true);
+  const odd = [p];
+  for (let i = 1; i < 8; i++)
+    odd.push(jAdd(odd[i - 1], p2));
+  let acc = { x: 0n, y: 1n, z: 1n, t: 0n };
+  for (const d of R_WNAF) {
+    acc = jDbl(acc, d !== 0);
+    if (d > 0)
+      acc = jAdd(acc, odd[d - 1 >> 1]);
+    else if (d < 0)
+      acc = jAdd(acc, jNeg(odd[-d - 1 >> 1]));
+  }
+  return acc;
+}
+var jMul8 = (p) => jDbl(jDbl(jDbl(p, false), false), false);
+function decodeUpToSign(b) {
   if (b.length !== 32)
     return null;
   const sign = BigInt((b[31] ?? 0) >> 7);
   const v = leInt(b) & (1n << 255n) - 1n;
   if (v >= Q)
     return null;
-  const v2 = modq(v * v);
-  const u = sqrtMod(modq((v2 - 1n) * invq(modq(D_J * v2 + 1n))), Q);
-  if (u === null)
+  const v2 = v * v % Q;
+  const den = modq(D_J * v2 + 1n);
+  const s = sqrtQ(modq((v2 - 1n) * den));
+  if (s === null)
     return null;
-  if (u === 0n && sign === 1n)
+  if (s === 0n && sign === 1n)
     return null;
-  return { u: (u & 1n) === sign ? u : modq(-u), v };
+  return { p: { x: s, y: v * den % Q, z: den, t: s * v % Q }, s, den, sign };
 }
 var URS = new TextEncoder().encode("096b36a5804bfacef1691e173c366a47ff5ba84a44f26ddd7e8d9f79d5b42df0");
 var GD_PERSONAL = new TextEncoder().encode("Zcash_gd");
-function saplingDiversifyHash(d) {
-  const p = jubjubDecode(blake2s(Uint8Array.from([...URS, ...d]), 32, GD_PERSONAL));
-  if (!p)
-    return null;
-  const q = jMul(p, 8n);
-  return jIsIdentity(q) ? null : q;
-}
+var groupHashInput = (d) => blake2s(Uint8Array.from([...URS, ...d]), 32, GD_PERSONAL);
 function saplingReceiverValid(raw) {
   if (raw.length !== 43)
     return false;
-  const pk = jubjubDecode(raw.subarray(11));
-  if (!pk || jIsIdentity(pk) || !jIsIdentity(jMul(pk, R_J)))
+  const pk = decodeUpToSign(raw.subarray(11));
+  if (!pk || jIsIdentity(pk.p) || !jIsIdentity(jMulR(pk.p)))
     return false;
-  return saplingDiversifyHash(raw.subarray(0, 11)) !== null;
+  return groupHashOutputValid(groupHashInput(raw.subarray(0, 11)));
+}
+function groupHashOutputValid(e) {
+  const g = decodeUpToSign(e);
+  return g !== null && !jIsIdentity(jMul8(g.p));
 }
 var P = 0x40000000000000000000000000000000224698fc094cf91b992d30ed00000001n;
 function orchardReceiverValid(raw) {
@@ -15691,7 +15761,7 @@ function orchardReceiverValid(raw) {
   return isSquare(y2, P);
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/decode.js
+// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/decode.js
 var TC = { P2PKH: 0, P2SH: 1, SAPLING: 2, ORCHARD: 3, PQ: 4, EXPIRY_HEIGHT: 224, EXPIRY_TIME: 225 };
 var ITEM_LEN = { 0: 20, 1: 20, 2: 43, 3: 43, 4: 33, 224: 4, 225: 8 };
 var MAX_FIELD = 33554432;
@@ -15865,7 +15935,7 @@ function decodeUnified(hrp, bytes, variant, prefix, network) {
   return out;
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/guard.js
+// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/guard.js
 var ACTIVATION = {
   nu5: { main: 1687104, test: 1842420 },
   nu6_3: { main: 3428143, test: 4134e3 },
@@ -16100,15 +16170,26 @@ function whoCanPay(address, ctx) {
   return out;
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.5.0_patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9/node_modules/zcash-send-guard/site/lib/upgrade.js
+// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/upgrade.js
 var EPOCHS = {
   main: [
     { height: ACTIVATION.nu8.main, name: "NU8", branchId: 1122054290 },
     { height: 3543405, name: "NU7", branchId: 1998129881 },
     { height: ACTIVATION.nu6_3.main, name: "NU6.3", branchId: 933566043 }
   ],
-  test: [{ height: ACTIVATION.nu8.test, name: "NU8", branchId: 1122054290 }]
+  test: [
+    { height: ACTIVATION.nu8.test, name: "NU8", branchId: 1122054290 },
+    { height: 4465026, name: "NU7", branchId: 1998129881 },
+    { height: ACTIVATION.nu6_3.test, name: "NU6.3", branchId: 933566043 }
+  ]
 };
+var fmt = (n) => n.toLocaleString("en-US");
+var NU7_MAIN = 3543405;
+var SAFE = "Your ZEC is safe: the network refused the transaction, so nothing was sent.";
+var OLD_V4 = `This app builds transactions in the old v4 format, which the network has refused since NU7 (block ${fmt(NU7_MAIN)}). It needs an update before it can send. ${SAFE}`;
+
+// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/zip321.js
+var utf8 = new TextDecoder("utf-8", { fatal: true });
 
 // packages/core/src/decode.ts
 var Memo = class {

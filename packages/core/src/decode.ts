@@ -2,7 +2,7 @@ import { type Decoded, decodeRecipient, type SendContext, type Verdict, whoCanPa
 
 type Verdicts = Partial<Record<"transparent" | "sapling" | "ironwood" | "coinbase", Verdict>>;
 
-/** Validating a Sapling key is slow (patches/ makes it bearable), so results are remembered. */
+/** The same address often appears many times, so results are remembered. */
 class Memo<T> {
   private readonly map = new Map<string, T>();
   private readonly max: number;

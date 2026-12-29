@@ -181,9 +181,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  zcash-send-guard@2.5.0: 009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9
-
 importers:
 
   .:
@@ -332,8 +329,8 @@ importers:
         specifier: 12.0.0
         version: 12.0.0
       zcash-send-guard:
-        specifier: 2.5.0
-        version: 2.5.0(patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9)
+        specifier: 2.6.1
+        version: 2.6.1
 
   packages/fetchers:
     dependencies:
@@ -2059,8 +2056,8 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
-  zcash-send-guard@2.5.0:
-    resolution: {integrity: sha512-ZHIb9qDXEYpR2VlzaCsK8XNqjL2Bwvc5CcQt51xDU7qoXqngspe1GLlDZLSA7bwnVqrJbz8O5YmIk+yl2vnDqg==}
+  zcash-send-guard@2.6.1:
+    resolution: {integrity: sha512-K6dcC3lUbp5dn62ZMxmcAlKyKuumffFxHOMTJQ9APJBUiRg60VFPymoxbbtQ+LmQI6xVECQKp04JWF08vv3RCQ==}
     engines: {node: '>=18'}
     hasBin: true
 
@@ -3453,4 +3450,4 @@ snapshots:
 
   yocto-queue@0.1.0: {}
 
-  zcash-send-guard@2.5.0(patch_hash=009138c15c8198a26b7fbb1bfb5af8e9c10524949e1cc18bc0e0d0c5a8a2ebc9): {}
+  zcash-send-guard@2.6.1: {}
