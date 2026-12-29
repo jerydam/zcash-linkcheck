@@ -189,6 +189,17 @@ describe("secrets", () => {
       expect(politeNote(r)).not.toContain(secret.slice(0, 40));
     }
   });
+  it("shows no part of a key or phrase next to an address, wherever the excerpt is cut", () => {
+    const long = "wish puppy smile loan doll curve hole maze file ginger hair nose key relax knife witness cannon grab despair throw review deal slush frame";
+    for (const secret of [...keys, wif(9), unique, long, keys[1]!.slice(0, 90)])
+      for (const pad of [1, 15, 35, 50])
+        for (const text of [`zcash ${secret}${" .".repeat(pad)} pay ${ADDR.zs1}`, `zcash pay ${ADDR.zs1}${" .".repeat(pad)} ${secret} end`])
+          for (const doc of [file("a.md", text), page("https://a.example/", `<p>${text}</p>`)]) {
+            const out = formatReport(report([doc]), "json");
+            expect(out).toContain(ADDR.zs1);
+            for (let i = 0; i + 10 <= secret.length; i++) expect(out.includes(secret.slice(i, i + 10)), `${secret.slice(0, 6)} at ${i}`).toBe(false);
+          }
+  });
   it("needs Zcash evidence for formats other coins share", () => {
     expect(ids(file("a.txt", `key ${wif(9)} ${unique}`))).toEqual([]);
     expect(ids(file("a.txt", `zcash key ${wif(9)}`))).toEqual(["ZLC012:warning"]);

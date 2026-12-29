@@ -4,7 +4,7 @@ import { readHtml, type Segment } from "./html.ts";
 import { findIntegrations, type IntegrationHit } from "./integrations.ts";
 import { activeUpgrade, REGISTRY, type Registry, type Upgrade, upcoming } from "./registry.ts";
 import { RULES } from "./rules.ts";
-import { findSecrets, redact } from "./secrets.ts";
+import { findSecrets, redact, redactor } from "./secrets.ts";
 import { type Confidence, type Document, type Finding, type Location, type RuleId, SEVERITIES, type Severity, type Surface, type Via } from "./types.ts";
 import { parsePaymentUri } from "./uri.ts";
 
@@ -81,10 +81,11 @@ function lineIndex(text: string): (offset: number) => number {
   };
 }
 
-function snippet(text: string, start: number, end: number): string {
-  const from = Math.max(0, start - 60);
-  const cut = text.slice(from, Math.min(text.length, end + 40));
-  return redact(cut).replace(/\s+/g, " ").trim().slice(0, 400);
+function snippet(safe: (from: number, to: number) => string, length: number, start: number, end: number): string {
+  return safe(Math.max(0, start - 60), Math.min(length, end + 40))
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 400);
 }
 
 const severityOn = (base: Severity, surface: Surface): Severity =>
@@ -147,6 +148,7 @@ export class Scanner {
     });
 
     segments.forEach((seg, i) => {
+      let safe: ReturnType<typeof redactor> | undefined;
       const locate = (start: number, end: number, via: Via, secret = false): { place: Place; location: Location; context: string } => {
         const near = seg.text.slice(Math.max(0, start - CONTEXT), Math.min(seg.text.length, end + CONTEXT / 2));
         const context = `${near} ${around[i]}`;
@@ -160,7 +162,7 @@ export class Scanner {
           inTestBlock: (testFrom >= 0 && offset > testFrom) || inPreview(offset),
         };
         const location: Location = { path: redact(doc.path), line: lineAt(offset), surface: classify(place), via };
-        if (!secret) location.snippet = snippet(seg.text, start, end);
+        if (!secret) location.snippet = snippet((safe ??= redactor(seg.text)), seg.text.length, start, end);
         return { place, location, context: `${context} ${pageContext}` };
       };
       this.secrets(

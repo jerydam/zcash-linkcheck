@@ -22865,17 +22865,36 @@ function findSecrets(text3) {
   }
   return [...out, ...seedPhrases(text3)].sort((a, b) => a.start - b.start);
 }
-function redact(text3) {
-  let out = "";
-  let at = 0;
-  for (const s of findSecrets(text3)) {
-    if (s.start < at) continue;
-    out += `${text3.slice(at, s.start)}[redacted: ${s.type}]`;
-    at = s.end;
+var LOOKALIKES = [
+  [/(?:secret-extended-key-|zxview|zivk|uview|uivk|uvf|uvi)[a-z]{0,12}1[a-z0-9]{12,}/gi, "possible key"],
+  [/\b[5KL][1-9A-HJ-NP-Za-km-z]{50,51}\b/g, "possible private key"]
+];
+function hiddenParts(text3) {
+  const all = findSecrets(text3);
+  for (const [re, type] of LOOKALIKES) for (const m2 of text3.matchAll(re)) all.push({ type, start: m2.index, end: m2.index + m2[0].length });
+  const out = [];
+  for (const s of all.sort((a, b) => a.start - b.start)) {
+    const last = out.at(-1);
+    if (last && s.start < last.end) last.end = Math.max(last.end, s.end);
+    else out.push({ type: s.type, start: s.start, end: s.end });
   }
-  out += text3.slice(at);
-  return out.replace(/(?:secret-extended-key-|zxview|zivk|uview|uivk|uvf|uvi)[a-z]{0,12}1[a-z0-9]{12,}/gi, "[redacted: possible key]").replace(/\b[5KL][1-9A-HJ-NP-Za-km-z]{50,51}\b/g, "[redacted: possible private key]");
+  return out;
 }
+function redactor(text3) {
+  const parts = hiddenParts(text3);
+  return (from = 0, to = text3.length) => {
+    let out = "";
+    let at = from;
+    for (const s of parts) {
+      if (s.end <= from) continue;
+      if (s.start >= to) break;
+      out += `${text3.slice(at, Math.max(at, s.start))}[redacted: ${s.type}]`;
+      at = s.end;
+    }
+    return out + text3.slice(at, Math.max(at, to));
+  };
+}
+var redact = (text3) => redactor(text3)();
 
 // packages/core/src/uri.ts
 var MAX_ZATOSHI = 21000000n * 100000000n;
@@ -22991,10 +23010,8 @@ function lineIndex(text3) {
     return lo + 1;
   };
 }
-function snippet(text3, start, end) {
-  const from = Math.max(0, start - 60);
-  const cut = text3.slice(from, Math.min(text3.length, end + 40));
-  return redact(cut).replace(/\s+/g, " ").trim().slice(0, 400);
+function snippet(safe, length, start, end) {
+  return safe(Math.max(0, start - 60), Math.min(length, end + 40)).replace(/\s+/g, " ").trim().slice(0, 400);
 }
 var severityOn = (base, surface) => surface === "documentation" && (base === "error" || base === "critical") ? "warning" : base;
 var Scanner = class {
@@ -23048,6 +23065,7 @@ var Scanner = class {
       return `${s.hint} ${before.slice(-CONTEXT)} ${after.slice(0, CONTEXT / 2)}`;
     });
     segments.forEach((seg, i) => {
+      let safe;
       const locate = (start, end, via, secret = false) => {
         const near = seg.text.slice(Math.max(0, start - CONTEXT), Math.min(seg.text.length, end + CONTEXT / 2));
         const context = `${near} ${around[i]}`;
@@ -23061,7 +23079,7 @@ var Scanner = class {
           inTestBlock: testFrom >= 0 && offset > testFrom || inPreview(offset)
         };
         const location = { path: redact(doc.path), line: lineAt(offset), surface: classify(place), via };
-        if (!secret) location.snippet = snippet(seg.text, start, end);
+        if (!secret) location.snippet = snippet(safe ??= redactor(seg.text), seg.text.length, start, end);
         return { place, location, context: `${context} ${pageContext}` };
       };
       this.secrets(

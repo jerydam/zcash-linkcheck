@@ -116,20 +116,45 @@ export function findSecrets(text: string): SecretMatch[] {
   return [...out, ...seedPhrases(text)].sort((a, b) => a.start - b.start);
 }
 
+const LOOKALIKES: [RegExp, string][] = [
+  [/(?:secret-extended-key-|zxview|zivk|uview|uivk|uvf|uvi)[a-z]{0,12}1[a-z0-9]{12,}/gi, "possible key"],
+  [/\b[5KL][1-9A-HJ-NP-Za-km-z]{50,51}\b/g, "possible private key"],
+];
+
 /**
- * Replaces every secret with a label. Also hides anything that merely looks like a key, checksum or not, because a
- * cut-off or mistyped key still gives most of it away.
+ * Finds everything that must be hidden, in order and without overlaps. Includes anything that merely looks like a key,
+ * checksum or not, because a cut-off or mistyped key still gives most of it away.
  */
-export function redact(text: string): string {
-  let out = "";
-  let at = 0;
-  for (const s of findSecrets(text)) {
-    if (s.start < at) continue;
-    out += `${text.slice(at, s.start)}[redacted: ${s.type}]`;
-    at = s.end;
+function hiddenParts(text: string): { type: string; start: number; end: number }[] {
+  const all: { type: string; start: number; end: number }[] = findSecrets(text);
+  for (const [re, type] of LOOKALIKES) for (const m of text.matchAll(re)) all.push({ type, start: m.index, end: m.index + m[0].length });
+  const out: { type: string; start: number; end: number }[] = [];
+  for (const s of all.sort((a, b) => a.start - b.start)) {
+    const last = out.at(-1);
+    if (last && s.start < last.end) last.end = Math.max(last.end, s.end);
+    else out.push({ type: s.type, start: s.start, end: s.end });
   }
-  out += text.slice(at);
-  return out
-    .replace(/(?:secret-extended-key-|zxview|zivk|uview|uivk|uvf|uvi)[a-z]{0,12}1[a-z0-9]{12,}/gi, "[redacted: possible key]")
-    .replace(/\b[5KL][1-9A-HJ-NP-Za-km-z]{50,51}\b/g, "[redacted: possible private key]");
+  return out;
 }
+
+/**
+ * Prepares a text for safe excerpts. Secrets are found in the whole text first: a key that is cut in half can no longer
+ * be recognised, so an excerpt must never be cut before this.
+ */
+export function redactor(text: string): (from?: number, to?: number) => string {
+  const parts = hiddenParts(text);
+  return (from = 0, to = text.length) => {
+    let out = "";
+    let at = from;
+    for (const s of parts) {
+      if (s.end <= from) continue;
+      if (s.start >= to) break;
+      out += `${text.slice(at, Math.max(at, s.start))}[redacted: ${s.type}]`;
+      at = s.end;
+    }
+    return out + text.slice(at, Math.max(at, to));
+  };
+}
+
+/** Replaces every secret with a label. */
+export const redact = (text: string): string => redactor(text)();
