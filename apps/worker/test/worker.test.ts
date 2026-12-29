@@ -282,7 +282,9 @@ describe("access between accounts", () => {
     expect(all.filter((x) => x.status === "fulfilled")).toHaveLength(10);
     expect((await listMonitors(pool, a)).length).toBe(10);
     await removeMonitor(pool, a, (await listMonitors(pool, a))[0]!.id);
-    await expect(addMonitor(pool, a, "s1.example", policy)).rejects.toMatchObject({ code: "duplicate" });
+    // Which ten of the thirteen got in is up to chance.
+    const kept = (await listMonitors(pool, a))[0]!.target;
+    await expect(addMonitor(pool, a, kept, policy)).rejects.toMatchObject({ code: "duplicate" });
     await expect(addMonitor(pool, a, "new.example", policy)).resolves.toBeTruthy();
     await expect(removeMonitor(pool, a, "nonsense")).rejects.toMatchObject({ status: 404 });
   });
