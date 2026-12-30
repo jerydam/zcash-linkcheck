@@ -15190,7 +15190,7 @@ import { appendFile, readFile as readFile2, writeFile } from "node:fs/promises";
 import { isAbsolute, join as join2, relative as relative2, resolve } from "node:path";
 import { promisify } from "node:util";
 
-// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/primitives.js
+// node_modules/.pnpm/zcash-send-guard@3.0.0/node_modules/zcash-send-guard/site/lib/primitives.js
 var MASK64 = (1n << 64n) - 1n;
 var IV = [
   0x6a09e667f3bcc908n,
@@ -15492,7 +15492,7 @@ function base58CheckDecode(s) {
   return raw.subarray(-4).every((b, i) => b === sum[i]) ? payload.slice() : null;
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/curves.js
+// node_modules/.pnpm/zcash-send-guard@3.0.0/node_modules/zcash-send-guard/site/lib/curves.js
 var IV32 = Uint32Array.from([1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225]);
 var SIGMA2 = [
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
@@ -15761,7 +15761,7 @@ function orchardReceiverValid(raw) {
   return isSquare(y2, P);
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/decode.js
+// node_modules/.pnpm/zcash-send-guard@3.0.0/node_modules/zcash-send-guard/site/lib/decode.js
 var TC = { P2PKH: 0, P2SH: 1, SAPLING: 2, ORCHARD: 3, PQ: 4, EXPIRY_HEIGHT: 224, EXPIRY_TIME: 225 };
 var ITEM_LEN = { 0: 20, 1: 20, 2: 43, 3: 43, 4: 33, 224: 4, 225: 8 };
 var MAX_FIELD = 33554432;
@@ -15935,7 +15935,7 @@ function decodeUnified(hrp, bytes, variant, prefix, network) {
   return out;
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/guard.js
+// node_modules/.pnpm/zcash-send-guard@3.0.0/node_modules/zcash-send-guard/site/lib/guard.js
 var ACTIVATION = {
   nu5: { main: 1687104, test: 1842420 },
   nu6_3: { main: 3428143, test: 4134e3 },
@@ -15995,7 +15995,7 @@ function verdictFor(address, ctx) {
   if (ctx.funds === "ironwood" && !active("nu6_3"))
     throw new RangeError("Ironwood funds can't exist before NU6.3 (ZIP 258)");
   const coinbase = ctx.funds === "coinbase";
-  const caps = { shielded: true, tex: true, revision2: true, pq: true, allowPublicFallback: false, ...ctx.sender };
+  const caps = { shielded: true, tex: true, revision2: true, pq: true, ...ctx.sender };
   const frozen = (pool) => inEffect(ctx.freezeHeights, pool, ctx.height);
   const closed = (pool) => inEffect(ctx.closedHeights, pool, ctx.height);
   const d = decodeRecipient(address);
@@ -16122,9 +16122,8 @@ function verdictFor(address, ctx) {
     if (coinbase && transparent) {
       return { verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 213`, message: `${orchardWhy}Since NU8 a block reward can't go to this address's Sapling receiver, so it goes to the transparent receiver. ${COINBASE_TRANSPARENT}` };
     }
-    if (!transparent || !caps.allowPublicFallback) {
-      const t = transparent ? " It also has a transparent receiver, but ZIP 316 doesn't let a wallet skip the Sapling receiver to pay that one." : "";
-      return { verdict: "cannot_pay_from_these_funds", receiver: "sapling", ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 316`, message: `${orchardWhy}Since NU8, this address's Sapling receiver can only be paid from Sapling funds.${t} Pay from Sapling funds, or ask the recipient for a new unified address.` };
+    if (!transparent) {
+      return { verdict: "cannot_pay_from_these_funds", receiver: "sapling", ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 316`, message: `${orchardWhy}Since NU8, this address's Sapling receiver can only be paid from Sapling funds. Pay from Sapling funds, or ask the recipient for a new unified address.` };
     }
     fallback = true;
   }
@@ -16135,7 +16134,8 @@ function verdictFor(address, ctx) {
     return { verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: "ZIP 316", message: "This wallet can only send transparent payments, so it pays this address's transparent receiver. The payment will be public, although the recipient can also receive shielded payments." };
   }
   if (transparent) {
-    const why = fallback ? ` ${orchardWhy}Its Sapling receiver can't be paid from ${FUNDS_NAME[ctx.funds]} funds, so only the transparent receiver is left. Confirm before sending.` : "";
+    const plain2 = "The payment will go to this address's transparent receiver and will be public.";
+    const saplingSkipped = `${orchardWhy}Since NU8 this address's Sapling receiver can't be paid from ${FUNDS_NAME[ctx.funds]} funds, so the payment goes to its transparent receiver and will be public. Confirm before sending.`;
     return {
       verdict: "pay_public",
       lands: "transparent",
@@ -16144,8 +16144,8 @@ function verdictFor(address, ctx) {
       memo: false,
       fallback,
       ...expiry,
-      rule: fallback ? `${ruleWhy}ZIP 219, ZIP 316, draft ZIP Recipient Payability (proposed fallback)` : "ZIP 316",
-      message: `The payment will go to this address's transparent receiver and will be public.${why}`
+      rule: fallback ? `${ruleWhy}ZIP 219, ZIP 316` : "ZIP 316",
+      message: fallback ? saplingSkipped : plain2
     };
   }
   if (skipped.has("frozen")) {
@@ -16170,7 +16170,7 @@ function whoCanPay(address, ctx) {
   return out;
 }
 
-// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/upgrade.js
+// node_modules/.pnpm/zcash-send-guard@3.0.0/node_modules/zcash-send-guard/site/lib/upgrade.js
 var EPOCHS = {
   main: [
     { height: ACTIVATION.nu8.main, name: "NU8", branchId: 1122054290 },
@@ -16188,7 +16188,7 @@ var NU7_MAIN = 3543405;
 var SAFE = "Your ZEC is safe: the network refused the transaction, so nothing was sent.";
 var OLD_V4 = `This app builds transactions in the old v4 format, which the network has refused since NU7 (block ${fmt(NU7_MAIN)}). It needs an update before it can send. ${SAFE}`;
 
-// node_modules/.pnpm/zcash-send-guard@2.6.1/node_modules/zcash-send-guard/site/lib/zip321.js
+// node_modules/.pnpm/zcash-send-guard@3.0.0/node_modules/zcash-send-guard/site/lib/zip321.js
 var utf8 = new TextDecoder("utf-8", { fatal: true });
 
 // packages/core/src/decode.ts
@@ -16601,7 +16601,7 @@ var rpc_methods_default = {
 
 // rules/upgrades.json
 var upgrades_default = {
-  version: "2026-12-25.1",
+  version: "2026-12-30.1",
   upgrades: [
     {
       id: "canopy",
@@ -16662,7 +16662,7 @@ var upgrades_default = {
       network: "main",
       height: 3685e3,
       date: "2026-12-17",
-      affects: ["ZLC001", "ZLC002"],
+      affects: ["ZLC001", "ZLC013"],
       sources: ["https://zips.z.cash/zip-0219", "https://zips.z.cash/zip-0280", "https://github.com/ZcashFoundation/zebra/releases/tag/v8.0.0"],
       summary: "No new value can enter the Sapling pool, so a Sapling receiver can be paid only from funds that are already in Sapling.",
       lastChecked: "2026-12-25",
@@ -16750,10 +16750,11 @@ function checkAddress(address, ctx) {
   }
   const saplingFirst = decoded3.kind === "sapling" || decoded3.kind === "unified" && decoded3.receivers.sapling !== void 0 && !decoded3.receivers.orchard;
   if (saplingFirst) {
-    const hasTransparent = decoded3.kind === "unified" && (decoded3.receivers.p2pkh !== void 0 || decoded3.receivers.p2sh !== void 0);
-    const ruleId = hasTransparent ? "ZLC002" : "ZLC001";
+    const publicInstead = ordinary.some((v) => v?.verdict === "pay_public" && v.fallback === true);
+    const ruleId = publicInstead ? "ZLC013" : "ZLC001";
     const upgrade = activeUpgrade(reg, ruleId, ctx.height);
-    if (upgrade && !ordinary.some(canPay)) {
+    if (upgrade && publicInstead) issues.push({ ruleId, upgrade });
+    else if (upgrade && !ordinary.some(canPay)) {
       const detail = canPay(verdicts2.sapling) ? void 0 : "While the Sapling pool is frozen, not even people holding Sapling funds can pay it.";
       issues.push(detail ? { ruleId, upgrade, detail } : { ruleId, upgrade });
     }
@@ -19083,11 +19084,11 @@ var RULES = {
   },
   ZLC002: {
     id: "ZLC002",
-    title: "Most people can't pay this older unified address",
-    severity: "error",
-    what: "A unified address with Sapling and transparent receivers but no Orchard receiver.",
-    why: "The address is valid, but wallets must use its Sapling receiver, and since NU8 only existing Sapling funds can pay that. Wallets aren't allowed to skip to the transparent receiver, so most payments fail.",
-    fix: `${NEW_ADDRESS} ${FUNDS_SAFE}`,
+    title: "Replaced by ZLC013",
+    severity: "info",
+    what: "No longer reported. It covered unified addresses with Sapling and transparent receivers but no Orchard receiver.",
+    why: "It said most payments to these addresses fail, because wallets weren't allowed to skip the Sapling receiver. ZIP 316 changed on 29 December 2026 and now tells wallets to pay the transparent receiver instead.",
+    fix: "See ZLC013, which covers the same addresses. The advice is the same: publish a new unified address with an Orchard receiver.",
     sources: [`${ZIP}0219`, `${ZIP}0316`]
   },
   ZLC003: {
@@ -19179,6 +19180,15 @@ var RULES = {
     why: "Anyone with a spending key or seed phrase can take the funds. Anyone with a viewing key can see the payments. The value is never stored or shown here.",
     fix: "If it is a spending key or seed phrase, move the funds to a new wallet yourself, right away, then remove it. Deleting it from the page isn't enough, because copies and history remain. If it is a viewing key you published on purpose, you can ignore this. Never send the key to anyone who offers to help.",
     sources: [`${ZIP}0032`]
+  },
+  ZLC013: {
+    id: "ZLC013",
+    title: "Most payments to this older unified address are public",
+    severity: "warning",
+    what: "A unified address with Sapling and transparent receivers but no Orchard receiver.",
+    why: "Since NU8, only existing Sapling funds can pay its Sapling receiver. Other payments go to its transparent receiver, where anyone can see the amount. That rule dates from 29 December 2026, so wallets that haven't adopted it yet may refuse to pay.",
+    fix: `${NEW_ADDRESS} ${FUNDS_SAFE}`,
+    sources: [`${ZIP}0219`, `${ZIP}0316`]
   }
 };
 

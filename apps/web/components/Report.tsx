@@ -7,7 +7,7 @@ import { ScanAgain } from "./ScanAgain.tsx";
 import { Long, Out } from "./ui.tsx";
 
 const t = m.scan;
-const OLD_ADDRESS = new Set(["ZLC001", "ZLC002", "ZLC003"]);
+const OLD_ADDRESS = new Set(["ZLC001", "ZLC002", "ZLC003", "ZLC013"]);
 
 export function Summary({ r }: { r: R }) {
   const c = countBySeverity(r.findings);

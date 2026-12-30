@@ -42,7 +42,7 @@ describe("pages", () => {
   it("reports each address rule on a payment surface", () => {
     const donate = (a: string) => page(home, `<p>Donate with Zcash:</p><code>${a}</code>`);
     expect(ids(donate(ADDR.zs1))).toEqual(["ZLC001:error", "ZLC011:notice"]);
-    expect(ids(donate(ADDR.uaSaplingT))).toEqual(["ZLC002:error", "ZLC011:notice"]);
+    expect(ids(donate(ADDR.uaSaplingT))).toEqual(["ZLC013:warning", "ZLC011:notice"]);
     expect(ids(donate(ADDR.sprout))).toEqual(["ZLC003:error"]);
     expect(ids(donate(expiring({ height: H - 5 })))).toEqual(["ZLC004:error"]);
     expect(ids(donate(expiring({ height: H + 5000 })))).toEqual(["ZLC005:warning"]);
@@ -246,7 +246,7 @@ describe("reports", () => {
     expect(headline(report([], { status: "partial" }))).toContain("incomplete");
   });
   it("never calls a valid address invalid, and says funds are safe", () => {
-    for (const id of ["ZLC001", "ZLC002", "ZLC003"] as const) expect(JSON.stringify(RULES[id])).not.toMatch(/invalid/i);
+    for (const id of ["ZLC001", "ZLC003", "ZLC013"] as const) expect(JSON.stringify(RULES[id])).not.toMatch(/invalid/i);
     expect(RULES.ZLC001.fix).toMatch(/not lost/);
     expect(RULES.ZLC001.fix).toMatch(/Don't try to convert/);
   });
@@ -257,7 +257,7 @@ describe("reports", () => {
       level: "error",
       locations: [{ physicalLocation: { artifactLocation: { uri: "a.js" }, region: { startLine: 2 } } }],
     });
-    expect(s.runs[0].tool.driver.rules).toHaveLength(12);
+    expect(s.runs[0].tool.driver.rules).toHaveLength(13);
   });
   it("escapes scanned content in Markdown and strips control characters", () => {
     const r = report([bad], { target: "x\u001b[31m](javascript:alert(1))<script>" });

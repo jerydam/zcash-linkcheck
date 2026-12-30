@@ -31,11 +31,11 @@ export const RULES: Record<RuleId, Rule> = {
   },
   ZLC002: {
     id: "ZLC002",
-    title: "Most people can't pay this older unified address",
-    severity: "error",
-    what: "A unified address with Sapling and transparent receivers but no Orchard receiver.",
-    why: "The address is valid, but wallets must use its Sapling receiver, and since NU8 only existing Sapling funds can pay that. Wallets aren't allowed to skip to the transparent receiver, so most payments fail.",
-    fix: `${NEW_ADDRESS} ${FUNDS_SAFE}`,
+    title: "Replaced by ZLC013",
+    severity: "info",
+    what: "No longer reported. It covered unified addresses with Sapling and transparent receivers but no Orchard receiver.",
+    why: "It said most payments to these addresses fail, because wallets weren't allowed to skip the Sapling receiver. ZIP 316 changed on 29 December 2026 and now tells wallets to pay the transparent receiver instead.",
+    fix: "See ZLC013, which covers the same addresses. The advice is the same: publish a new unified address with an Orchard receiver.",
     sources: [`${ZIP}0219`, `${ZIP}0316`],
   },
   ZLC003: {
@@ -127,5 +127,14 @@ export const RULES: Record<RuleId, Rule> = {
     why: "Anyone with a spending key or seed phrase can take the funds. Anyone with a viewing key can see the payments. The value is never stored or shown here.",
     fix: "If it is a spending key or seed phrase, move the funds to a new wallet yourself, right away, then remove it. Deleting it from the page isn't enough, because copies and history remain. If it is a viewing key you published on purpose, you can ignore this. Never send the key to anyone who offers to help.",
     sources: [`${ZIP}0032`],
+  },
+  ZLC013: {
+    id: "ZLC013",
+    title: "Most payments to this older unified address are public",
+    severity: "warning",
+    what: "A unified address with Sapling and transparent receivers but no Orchard receiver.",
+    why: "Since NU8, only existing Sapling funds can pay its Sapling receiver. Other payments go to its transparent receiver, where anyone can see the amount. That rule dates from 29 December 2026, so wallets that haven't adopted it yet may refuse to pay.",
+    fix: `${NEW_ADDRESS} ${FUNDS_SAFE}`,
+    sources: [`${ZIP}0219`, `${ZIP}0316`],
   },
 };

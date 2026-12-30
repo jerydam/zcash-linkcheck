@@ -66,13 +66,13 @@ describe("action", () => {
   });
   it("annotates only changed lines on pull requests and pushes", async () => {
     const d = checkout("broken");
-    appendFileSync(join(d, "README.md"), `\nOr send to ${ADDR.uaSaplingT}\n`);
+    appendFileSync(join(d, "README.md"), `\nOr send to ${ADDR.uaSapling}\n`);
     git(d, "commit", "-qam", "second");
     for (const kind of ["pull_request", "push"]) {
       const r = await act(d, { GITHUB_EVENT_NAME: kind });
       expect(r.code).toBe(1);
       expect(r.notes).toHaveLength(1);
-      expect(r.notes[0]).toMatch(/^::error file=README.md,line=5,title=ZLC002/);
+      expect(r.notes[0]).toMatch(/^::error file=README.md,line=5,title=ZLC001/);
     }
   });
   it("honours the threshold, the config file and a sub-folder", async () => {

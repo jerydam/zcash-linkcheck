@@ -512,7 +512,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-zcash-send-guard 2.6.1 (MIT)
+zcash-send-guard 3.0.0 (MIT)
 
 MIT License
 

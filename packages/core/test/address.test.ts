@@ -13,7 +13,7 @@ describe("official ZIP 316 vectors", () => {
       const got = rules(v.address);
       const t = v.p2pkh || v.p2sh;
       if (v.orchard) expect(got, v.address).toEqual([]);
-      else if (v.sapling) expect(got, v.address).toEqual([t ? "ZLC002" : "ZLC001", "ZLC011"]);
+      else if (v.sapling) expect(got, v.address).toEqual([t ? "ZLC013" : "ZLC001", "ZLC011"]);
     }
   });
   it.each([0, 1, 2, 3])("decodes Revision 2 vectors (group %i)", (n) => {
@@ -32,9 +32,9 @@ describe("NU8 boundary", () => {
   for (const [name, a, id] of [
     ["zs1", ADDR.zs1, "ZLC001"],
     ["Sapling-only UA", ADDR.uaSapling, "ZLC001"],
-    ["Sapling + transparent UA", ADDR.uaSaplingT, "ZLC002"],
+    ["Sapling + transparent UA", ADDR.uaSaplingT, "ZLC013"],
   ] as const) {
-    it(`${name}: fine one block before, an error at NU8 and after`, () => {
+    it(`${name}: fine one block before, reported at NU8 and after`, () => {
       expect(rules(a, NU8 - 1)).not.toContain(id);
       expect(rules(a, NU8 - 1)).toContain("ZLC011"); // NU8 itself is still ahead
       expect(rules(a, NU8)).toContain(id);
@@ -43,6 +43,13 @@ describe("NU8 boundary", () => {
   }
   it("never touches addresses with an Orchard receiver", () => {
     for (const h of [NU8 - 1, NU8, NU8 + 1]) for (const a of [ADDR.uaOrchard, ADDR.uaAll]) expect(rules(a, h)).toEqual([]);
+  });
+  it("says an older address with a transparent receiver is paid in public (ZIP 316, changed 2026-12-29)", () => {
+    const before = checkAddress(ADDR.uaSaplingT, { height: NU8 - 1, time: NOW }).verdicts;
+    expect([before.ironwood?.lands, before.transparent?.lands]).toEqual(["sapling", "sapling"]);
+    const after = checkAddress(ADDR.uaSaplingT, { height: NU8, time: NOW }).verdicts;
+    for (const v of [after.ironwood, after.transparent]) expect(v).toMatchObject({ verdict: "pay_public", lands: "transparent", fallback: true });
+    expect(after.sapling).toMatchObject({ verdict: "pay", lands: "sapling" });
   });
   it("switches Sprout on at Canopy", () => {
     expect(rules(ADDR.sprout, 1_046_399)).toEqual([]);
@@ -78,6 +85,10 @@ describe("the proposed Sapling pause", () => {
     const after = checkAddress(ADDR.zs1, { height: NU8 + 500, time: NOW, registry: reg });
     expect(after.verdicts.sapling?.verdict).not.toBe("pay");
     expect(after.issues[0]?.detail).toMatch(/not even people holding Sapling/);
+  });
+  it("leaves an address with a transparent receiver payable in public", () => {
+    const reg = withPause({ status: "active", height: NU8 + 500 });
+    expect(rules(ADDR.uaSaplingT, NU8 + 500, reg)).toEqual(["ZLC013"]);
   });
   it("disappears when withdrawn", () => expect(rules(ADDR.zs1, NU8, withPause({ status: "withdrawn" }))).toEqual(["ZLC001"]));
 });

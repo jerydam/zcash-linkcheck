@@ -74,7 +74,7 @@ accounts or keys, and throws everything away when you stop it. To run it for rea
 
 ## Rules
 
-`ZLC001` to `ZLC012`; run `rules` or open `/rules` on the website. What changed and when is in
+`ZLC001` to `ZLC013`; run `rules` or open `/rules` on the website. What changed and when is in
 [rules/upgrades.json](rules/upgrades.json), and every entry names its source. Only upgrades that are active create errors.
 Matches in documentation count as warnings. Matches in test files and old posts are hidden unless you ask for them.
 

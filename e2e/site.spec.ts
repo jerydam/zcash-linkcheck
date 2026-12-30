@@ -47,7 +47,7 @@ test.beforeEach(async ({ context }) => context.setExtraHTTPHeaders(visitor()));
 test("scans a broken site and shows what to fix", async ({ page }) => {
   await scan(page, site("broken"));
   await expect(page.locator(".summary")).toHaveClass(/bad/);
-  await expect(page.locator(".summary h2")).toContainText("3 problems");
+  await expect(page.locator(".summary h2")).toContainText("2 problems, 1 warning");
   await expect(page.getByRole("heading", { name: "Most people can't pay this Sapling address" })).toBeVisible();
   await expect(page.getByText("Old funds are not lost")).toBeVisible();
   await expect(page.getByText("Never share your seed phrase")).toBeVisible();

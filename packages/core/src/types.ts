@@ -1,4 +1,5 @@
-export type RuleId = "ZLC001" | "ZLC002" | "ZLC003" | "ZLC004" | "ZLC005" | "ZLC006" | "ZLC007" | "ZLC008" | "ZLC009" | "ZLC010" | "ZLC011" | "ZLC012";
+export type RuleId =
+  "ZLC001" | "ZLC002" | "ZLC003" | "ZLC004" | "ZLC005" | "ZLC006" | "ZLC007" | "ZLC008" | "ZLC009" | "ZLC010" | "ZLC011" | "ZLC012" | "ZLC013";
 
 export type Severity = "critical" | "error" | "warning" | "notice" | "info";
 export const SEVERITIES: readonly Severity[] = ["critical", "error", "warning", "notice", "info"];

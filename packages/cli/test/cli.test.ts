@@ -60,7 +60,7 @@ describe("command line", () => {
     expect(await run("address", "zs1oops", "--height", H)).toMatchObject({ code: 2, out: expect.stringContaining("mistyped") });
   });
   it("lists rules and prints every format", async () => {
-    expect((await run("rules")).out.match(/ZLC\d{3}/g)).toHaveLength(12);
+    expect((await run("rules")).out.match(/^ZLC\d{3}/gm)).toHaveLength(13);
     expect(JSON.parse((await run("scan", repo("broken"), "--height", H, "--format", "json")).out).findings.length).toBeGreaterThan(3);
     expect(JSON.parse((await run("scan", repo("broken"), "--height", H, "--format", "sarif")).out).version).toBe("2.1.0");
     expect((await run("scan", repo("broken"), "--height", H, "--format", "markdown")).out).toMatch(/^# Zcash check/);
@@ -106,7 +106,8 @@ describe("fixtures", () => {
   });
   it("broken site, reading the donation page first", async () => {
     const r = await site("broken");
-    expect(rules(r)).toEqual(["ZLC001", "ZLC002", "ZLC006"]);
+    expect(rules(r)).toEqual(["ZLC001", "ZLC006"]);
+    expect(r.findings.filter((f) => f.severity === "warning").map((f) => f.ruleId)).toEqual(["ZLC013"]);
     expect(r.findings[0]!.locations[0]).toMatchObject({ path: s.url("broken", "/donate"), surface: "live_payment", line: 6 });
     const hits = s.hits.filter((h) => h.startsWith("broken.test"));
     expect(hits.indexOf("broken.test/donate")).toBeLessThan(hits.indexOf("broken.test/news"));
@@ -138,7 +139,7 @@ describe("fixtures", () => {
     const out = join(dir, "batch");
     const list = [s.url("broken"), s.url("clean"), "ftp://bad.example"];
     const rows = await runBatch(list, out, opts());
-    expect(rows.find((r) => r.target.includes("broken"))).toMatchObject({ live: 3, status: "complete" });
+    expect(rows.find((r) => r.target.includes("broken"))).toMatchObject({ live: 2, status: "complete" });
     expect(rows.filter((r) => r.status === "failed")).toHaveLength(1);
     const before = s.hits.length;
     await runBatch(list, out, opts());

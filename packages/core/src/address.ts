@@ -80,10 +80,12 @@ export function checkAddress(address: string, ctx: AddressContext): AddressCheck
 
   const saplingFirst = decoded.kind === "sapling" || (decoded.kind === "unified" && decoded.receivers.sapling !== undefined && !decoded.receivers.orchard);
   if (saplingFirst) {
-    const hasTransparent = decoded.kind === "unified" && (decoded.receivers.p2pkh !== undefined || decoded.receivers.p2sh !== undefined);
-    const ruleId: RuleId = hasTransparent ? "ZLC002" : "ZLC001";
+    // A wallet skips a Sapling receiver it may not pay and uses the transparent one, in public (ZIP 316, changed 2026-12-29).
+    const publicInstead = ordinary.some((v) => v?.verdict === "pay_public" && v.fallback === true);
+    const ruleId: RuleId = publicInstead ? "ZLC013" : "ZLC001";
     const upgrade = activeUpgrade(reg, ruleId, ctx.height);
-    if (upgrade && !ordinary.some(canPay)) {
+    if (upgrade && publicInstead) issues.push({ ruleId, upgrade });
+    else if (upgrade && !ordinary.some(canPay)) {
       const detail = canPay(verdicts.sapling) ? undefined : "While the Sapling pool is frozen, not even people holding Sapling funds can pay it.";
       issues.push(detail ? { ruleId, upgrade, detail } : { ruleId, upgrade });
     }
