@@ -135,6 +135,15 @@ describe("zcashd", () => {
     expect(ids(file("src/far.js", `// zcashd\n${"\n".repeat(200)}${call}`))).toEqual([]);
     expect(scan(file("run.sh", "zcash-cli -testnet getbalance")).findings.find((x) => x.ruleId === "ZLC008")?.confidence).toBe("high");
   });
+  it("follows the function that reaches the Zcash node through a long file", () => {
+    const gap = "\n".repeat(200);
+    const near = `# zcashd\nawait _rpc("getnewaddress", [label])${gap}`;
+    const found = (text: string) => scan(file("src/engine.py", text)).findings.map((f) => `${f.subject}:${f.severity}`);
+    expect(found(`${near}await _rpc("sendtoaddress", [to, net])`)).toEqual(["getnewaddress:error", "sendtoaddress:error"]);
+    expect(found(`${near}await btc_rpc("sendtoaddress", [to, net])`)).toEqual(["getnewaddress:error"]);
+    expect(found(`${near}names = ["sendtoaddress"]`)).toEqual(["getnewaddress:error"]);
+    expect(found(`# zcashd${gap}await _rpc("sendtoaddress", [to, net])`)).toEqual([]);
+  });
   it("ignores definitions and text saying a method is gone", () => {
     expect(ids(file("src/x.py", "def z_getbalance(self):\n  pass"))).toEqual([]);
     expect(ids(file("docs/m.md", 'The method "z_getbalance" was removed; `zcash-cli z_getbalance` is no longer available.'))).toEqual([]);

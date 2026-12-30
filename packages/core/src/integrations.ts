@@ -64,6 +64,12 @@ function callForm(text: string, at: number, name: string, line: string): "strong
   return null;
 }
 
+/** The function or object a method goes through: `_rpc` in `_rpc("getbalance")`, `node` in `node.getbalance()`. */
+function callerOf(text: string, at: number): string | null {
+  const m = /([A-Za-z_$][\w$]{0,60})(?:\(\s{0,3}["'`]|\.)$/.exec(text.slice(Math.max(0, at - 80), at));
+  return m ? m[1]! : null;
+}
+
 /** Finds zcashd methods and dependencies in one text. */
 export function findIntegrations(path: string, text: string, isDoc: boolean): IntegrationHit[] {
   if (COMPAT.test(text) || COMPAT.test(path)) return [];
@@ -71,6 +77,8 @@ export function findIntegrations(path: string, text: string, isDoc: boolean): In
   const skip = (line: string) => isDoc && NEGATED.test(line);
   const hasEvidence = NODE_EVIDENCE.test(text);
   const weak: IntegrationHit[] = [];
+  const zcashCallers = new Set<string>();
+  const far: { caller: string; hit: IntegrationHit }[] = [];
 
   for (const m of text.matchAll(METHOD)) {
     const name = m[0];
@@ -85,12 +93,19 @@ export function findIntegrations(path: string, text: string, isDoc: boolean): In
       else {
         const from = nthNewline(text, m.index, -NEAR_LINES);
         const to = nthNewline(text, m.index, NEAR_LINES);
-        if (!NODE_EVIDENCE.test(text.slice(from, to))) continue;
+        const caller = form === "strong" ? callerOf(text, m.index) : null;
+        if (!NODE_EVIDENCE.test(text.slice(from, to))) {
+          if (caller) far.push({ caller, hit: { ruleId: "ZLC008", subject: name, offset: m.index, confidence: "medium", method: RETIRED.get(name)! } });
+          continue;
+        }
+        if (caller) zcashCallers.add(caller);
         confidence = form === "strong" ? "medium" : "low";
       }
     }
     (form === "weak" ? weak : out).push({ ruleId: "ZLC008", subject: name, offset: m.index, confidence, method: RETIRED.get(name)! });
   }
+  // A long file names its node once. Calls further down that go through the same function reach the same node.
+  for (const { caller, hit } of far) if (zcashCallers.has(caller)) out.push(hit);
   // Many bare names in one file are a table of methods, such as an allow list or documentation, not calls.
   if (new Set(weak.map((w) => w.subject)).size <= MAX_BARE_NAMES) out.push(...weak);
 

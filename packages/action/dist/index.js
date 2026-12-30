@@ -19358,12 +19358,18 @@ function callForm(text3, at, name, line) {
     return /(?:rpc|call|request|command|execute|invoke)\w{0,20}\(\s{0,3}["'`]$/i.test(before) ? "strong" : "weak";
   return null;
 }
+function callerOf(text3, at) {
+  const m2 = /([A-Za-z_$][\w$]{0,60})(?:\(\s{0,3}["'`]|\.)$/.exec(text3.slice(Math.max(0, at - 80), at));
+  return m2 ? m2[1] : null;
+}
 function findIntegrations(path, text3, isDoc) {
   if (COMPAT.test(text3) || COMPAT.test(path)) return [];
   const out = [];
   const skip = (line) => isDoc && NEGATED.test(line);
   const hasEvidence = NODE_EVIDENCE.test(text3);
   const weak = [];
+  const zcashCallers = /* @__PURE__ */ new Set();
+  const far = [];
   for (const m2 of text3.matchAll(METHOD)) {
     const name = m2[0];
     const line = lineOf(text3, m2.index);
@@ -19377,12 +19383,18 @@ function findIntegrations(path, text3, isDoc) {
       else {
         const from = nthNewline(text3, m2.index, -NEAR_LINES);
         const to = nthNewline(text3, m2.index, NEAR_LINES);
-        if (!NODE_EVIDENCE.test(text3.slice(from, to))) continue;
+        const caller = form === "strong" ? callerOf(text3, m2.index) : null;
+        if (!NODE_EVIDENCE.test(text3.slice(from, to))) {
+          if (caller) far.push({ caller, hit: { ruleId: "ZLC008", subject: name, offset: m2.index, confidence: "medium", method: RETIRED.get(name) } });
+          continue;
+        }
+        if (caller) zcashCallers.add(caller);
         confidence = form === "strong" ? "medium" : "low";
       }
     }
     (form === "weak" ? weak : out).push({ ruleId: "ZLC008", subject: name, offset: m2.index, confidence, method: RETIRED.get(name) });
   }
+  for (const { caller, hit } of far) if (zcashCallers.has(caller)) out.push(hit);
   if (new Set(weak.map((w) => w.subject)).size <= MAX_BARE_NAMES) out.push(...weak);
   for (const m2 of text3.matchAll(IMAGE)) {
     const line = lineOf(text3, m2.index);
