@@ -19636,7 +19636,36 @@ var INTEGRATIONS = [
   },
   { re: /\bzcash-fetch-params\b/g, subject: "zcash-fetch-params", what: "a zcashd setup script" }
 ];
-var lineOf = (text3, at) => text3.slice(text3.lastIndexOf("\n", at - 1) + 1, (text3.indexOf("\n", at) + 1 || text3.length + 1) - 1).slice(0, 2e3);
+function lineOf(text3, at) {
+  const before = text3.slice(Math.max(0, at - 1e3), at);
+  const after = text3.slice(at, at + 1e3);
+  const end = after.indexOf("\n");
+  return before.slice(before.lastIndexOf("\n") + 1) + (end < 0 ? after : after.slice(0, end));
+}
+function nearby(text3) {
+  let breaks;
+  const known = /* @__PURE__ */ new Map();
+  const below = (list, value) => {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = lo + hi >> 1;
+      if (list[mid] < value) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  return (re, at) => {
+    breaks ??= Array.from(text3.matchAll(/\n/g), (m2) => m2.index);
+    let lines = known.get(re);
+    if (!lines) {
+      lines = Array.from(text3.matchAll(new RegExp(re.source, `${re.flags}g`)), (m2) => below(breaks, m2.index));
+      known.set(re, lines);
+    }
+    const line = below(breaks, at);
+    return (lines[below(lines, line - NEAR_LINES + 1)] ?? Infinity) < line + NEAR_LINES;
+  };
+}
 function callForm(text3, at, name, line) {
   const before = text3.slice(Math.max(0, at - 40), at);
   const after = text3.slice(at + name.length, at + name.length + 4);
@@ -19661,7 +19690,7 @@ function findIntegrations(path, text3, isDoc, methods = RPC_METHODS) {
   const zcashCallers = /* @__PURE__ */ new Set();
   const far = [];
   const { methods: RETIRED, pattern } = retired(methods);
-  const near = (re, at) => re.test(text3.slice(nthNewline(text3, at, -NEAR_LINES), nthNewline(text3, at, NEAR_LINES)));
+  const near = nearby(text3);
   for (const m2 of text3.matchAll(pattern)) {
     const name = m2[0];
     const line = lineOf(text3, m2.index);
@@ -19673,10 +19702,8 @@ function findIntegrations(path, text3, isDoc, methods = RPC_METHODS) {
       if (!hasEvidence) continue;
       if (/zcash-cli\b/.test(line)) confidence = "high";
       else {
-        const from = nthNewline(text3, m2.index, -NEAR_LINES);
-        const to = nthNewline(text3, m2.index, NEAR_LINES);
         const caller = form === "strong" ? callerOf(text3, m2.index) : null;
-        if (!NODE_EVIDENCE.test(text3.slice(from, to))) {
+        if (!near(NODE_EVIDENCE, m2.index)) {
           if (caller) far.push({ caller, hit: { ruleId: "ZLC008", subject: name, offset: m2.index, confidence: "medium", method: RETIRED.get(name) } });
           continue;
         }
@@ -19736,14 +19763,6 @@ function findIntegrations(path, text3, isDoc, methods = RPC_METHODS) {
     });
   }
   return out;
-}
-function nthNewline(text3, at, n) {
-  let i = at;
-  for (let k = 0; k < Math.abs(n); k++) {
-    i = n < 0 ? text3.lastIndexOf("\n", i - 1) : text3.indexOf("\n", i + 1);
-    if (i < 0) return n < 0 ? 0 : text3.length;
-  }
-  return i;
 }
 
 // node_modules/.pnpm/@scure+base@2.5.1/node_modules/@scure/base/index.js
@@ -23430,7 +23449,7 @@ function lineIndex(text3) {
       if (starts[mid] <= offset) lo = mid;
       else hi = mid - 1;
     }
-    return lo + 1;
+    return { number: lo + 1, start: starts[lo] };
   };
 }
 function snippet(safe, length, start, end) {
@@ -23496,11 +23515,12 @@ var Scanner = class {
     });
     segments.forEach((seg, i) => {
       let safe;
+      let segmentLine;
       const locate = (start, end, via, secret = false) => {
         const near = seg.text.slice(Math.max(0, start - CONTEXT), Math.min(seg.text.length, end + CONTEXT / 2));
         const context = `${near} ${around[i]}`;
         const offset = seg.exact ? seg.start + start : seg.start;
-        const lineStart = seg.text.lastIndexOf("\n", start - 1) + 1;
+        const lineStart = (segmentLine ??= lineIndex(seg.text))(start).start;
         const place = {
           doc,
           via,
@@ -23508,7 +23528,7 @@ var Scanner = class {
           line: seg.text.slice(lineStart, lineStart + 300),
           inTestBlock: testFrom >= 0 && offset > testFrom || inPreview(offset)
         };
-        const location = { path: redact(doc.path), line: lineAt(offset), surface: classify(place), via };
+        const location = { path: redact(doc.path), line: lineAt(offset).number, surface: classify(place), via };
         if (!secret) location.snippet = snippet(safe ??= redactor(seg.text), seg.text.length, start, end);
         return { place, location, context: `${context} ${pageContext}` };
       };

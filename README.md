@@ -21,14 +21,19 @@ This tool reads a public website, a public GitHub repo or a local folder and rep
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 24 or later.
+You need [Node.js](https://nodejs.org) 24 or later and [pnpm](https://pnpm.io).
 
 ```bash
-npx zcash-linkcheck scan example.com
+git clone https://github.com/jerydam/zcash-linkcheck && cd zcash-linkcheck
+pnpm install && pnpm build:bundles
 ```
 
 ```bash
-npx zcash-linkcheck scan ./my-project --height 3720000
+node packages/cli/dist/cli.js scan example.com
+```
+
+```bash
+node packages/cli/dist/cli.js scan ./my-project --height 3720000
 ```
 
 Local folders are checked on your machine. With `--height`, nothing touches the network. There is no telemetry.
@@ -52,7 +57,7 @@ Sites that show nothing without JavaScript need a browser: run `pnpm exec playwr
 An upgrade can be scheduled only days ahead, so the rules can be newer than the tool:
 
 ```bash
-npx zcash-linkcheck update-rules
+node packages/cli/dist/cli.js update-rules
 ```
 
 This saves `.zcash-linkcheck.rules.json` and prints its SHA-256. Review it, commit it, and name it in `.zcash-linkcheck.json`:
@@ -104,12 +109,7 @@ Matches in documentation count as warnings. Matches in test files and old posts 
 
 ## Work on it
 
-```bash
-git clone https://github.com/jerydam/zcash-linkcheck && cd zcash-linkcheck
-pnpm install && pnpm build:bundles
-```
-
-`pnpm linkcheck` then runs the tool from source. `pnpm check` runs what CI runs: formatting, lint, types, secret scan, dependency audit, unit and security tests, builds and
+`pnpm linkcheck` runs the tool from source. `pnpm check` runs what CI runs: formatting, lint, types, secret scan, dependency audit, unit and security tests, builds and
 end-to-end tests. Run `pnpm exec playwright install chromium` once before. [PLAN.md](PLAN.md) explains the structure,
 [docs/SOURCES.md](docs/SOURCES.md) the facts, and [docs/SECURITY.md](docs/SECURITY.md) the protections.
 

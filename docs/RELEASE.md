@@ -18,6 +18,7 @@ npm can trust a workflow only for a package that exists, so the first version is
    environment `release`.
 6. On GitHub, create the environment `release` under **Settings > Environments**, and make yourself a required reviewer.
 7. Tag it: `git tag v0.1.0 && git push origin v0.1.0`. The workflow sees that the version is on npm and only creates the GitHub release.
+8. Only now change the README to `npx zcash-linkcheck` and `docs/examples/zcash-linkcheck.yml` to `@v0.1.0`.
 
 ## Every later version
 

@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 2 # lets the check see which lines changed
           persist-credentials: false
       - id: zcash
-        uses: jerydam/zcash-linkcheck@v0.1.0
+        uses: jerydam/zcash-linkcheck@main # pin to a release tag or commit once there is one
       # Pull requests from forks get a read-only token, so they skip the upload. The check itself still runs.
       - if: always() && steps.zcash.outputs.sarif-file && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@v4
