@@ -23,6 +23,9 @@ pnpm install && pnpm exec playwright install chromium
 Open an issue with the rule (such as `ZLC001`), the smallest text or code that shows it, and what you expected. Please don't
 name a third party's site or repo in public if it has a problem that isn't fixed. Tell its owner first.
 
+`node scripts/owner-notes.ts <batch-folder>` drafts those private messages from `batch` results. It sends nothing. Check every finding
+yourself first.
+
 ## Commits and branches
 
 - One commit is one change that makes sense alone, and `pnpm check` passes on it. No "work in progress" commits.
