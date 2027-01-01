@@ -34,6 +34,7 @@ const ok = [...(await Promise.all(together.map(run)))];
 for (const s of [
   pnpm("unit and security tests", "test"),
   pnpm("build", "build"),
+  pnpm("packed tool installs and runs", "test:pack"),
   { name: "Action bundle is up to date", args: ["git", "diff", "--exit-code", "--stat", "--", "packages/action/dist"] },
   pnpm("end-to-end tests", "test:e2e"),
 ])
