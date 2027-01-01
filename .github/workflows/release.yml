@@ -1,0 +1,43 @@
+# Publishes a version: push a tag such as v0.1.1 that matches packages/cli/package.json. See docs/RELEASE.md.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write # for the GitHub release
+      id-token: write # lets npm check that this workflow built the package, so no npm token is stored
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: The tag matches the version
+        run: |
+          for f in packages/cli/package.json package.json; do test "v$(node -p "require('./$f').version")" = "$GITHUB_REF_NAME"; done
+          grep -q "version: \"${GITHUB_REF_NAME#v}\"" packages/core/src/config.ts
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm check
+        env:
+          ZLC_CHROMIUM_NO_SANDBOX: "1"
+      - run: pnpm --dir packages/cli pack --pack-destination "$RUNNER_TEMP"
+      - name: Publish, unless this version is already on npm
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          if npm view "zcash-linkcheck@$v" version >/dev/null 2>&1; then echo "$v is already published"; else npm publish "$RUNNER_TEMP/zcash-linkcheck-$v.tgz" --provenance; fi
+      - run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/*.tgz rules/pack.json --repo "$GITHUB_REPOSITORY" --verify-tag --notes "See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)."
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -47,6 +47,8 @@ name a third party's site or repo in public if it has a problem that isn't fixed
 - A rule needs a source: a ZIP, a release note or an official announcement, listed in `docs/SOURCES.md`.
 - Add at least one test that must match and one similar case that must not.
 - Dates and heights of upgrades belong in `rules/`, not in code.
+- After a change in `rules/`, raise the version in `rules/upgrades.json` and run `pnpm rules:pack`. Once it is on `main`, everyone who
+  runs `update-rules` gets it.
 
 ## Dependencies
 

@@ -12,7 +12,8 @@ This tool reads a public website, a public GitHub repo or a local folder and rep
 
 - addresses that can't be paid, or not by most people, in text, links, page code and QR codes
 - `zcash:` payment links that wallets reject
-- code, images, packages and config that depend on `zcashd`
+- code, images, packages, config and notification hooks that depend on `zcashd`
+- calls that still exist but that Zebra or Zallet reject, such as `getblock` with `true` or `z_sendmany` with a fixed fee
 - private keys, viewing keys and seed phrases that seem to be exposed, by type and place only
 
 > **Never share a seed phrase, private key or viewing key.** This tool never asks for one. Anyone who offers to move old
@@ -20,19 +21,14 @@ This tool reads a public website, a public GitHub repo or a local folder and rep
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 24 or later and [pnpm](https://pnpm.io).
+You need [Node.js](https://nodejs.org) 24 or later.
 
 ```bash
-git clone https://github.com/jerydam/zcash-linkcheck && cd zcash-linkcheck
-pnpm install && pnpm build:bundles
+npx zcash-linkcheck scan example.com
 ```
 
 ```bash
-node packages/cli/dist/cli.js scan example.com
-```
-
-```bash
-node packages/cli/dist/cli.js scan ./my-project --height 3715220
+npx zcash-linkcheck scan ./my-project --height 3720000
 ```
 
 Local folders are checked on your machine. With `--height`, nothing touches the network. There is no telemetry.
@@ -43,12 +39,30 @@ Local folders are checked on your machine. With `--height`, nothing touches the 
 | `address <address>`                  | Says who can pay an address                                      |
 | `batch <file> --out <dir>`           | Checks a list slowly and politely, and can continue after a stop |
 | `rules`                              | Lists all rules                                                  |
+| `update-rules [file]`                | Saves the newest rules, see below                                |
 
 Exit codes: `0` clean, `1` problems at the `--fail-on` level, `2` the check could not be completed. A partial scan without
 findings also ends with `2`, so an unread site never passes as clean. Output formats: `text`, `json`, `sarif`, `markdown`.
 
 Sites that show nothing without JavaScript need a browser: run `pnpm exec playwright install chromium`, or point
 `ZLC_CHROMIUM` at an installed Chrome.
+
+### Get new rules without a new version
+
+An upgrade can be scheduled only days ahead, so the rules can be newer than the tool:
+
+```bash
+npx zcash-linkcheck update-rules
+```
+
+This saves `.zcash-linkcheck.rules.json` and prints its SHA-256. Review it, commit it, and name it in `.zcash-linkcheck.json`:
+
+```json
+{ "rules": ".zcash-linkcheck.rules.json", "ignore": [] }
+```
+
+Every check then uses exactly that file, also offline, until you update it. A scan never downloads rules by itself. If the tool's own
+rules are newer than the file, they apply, and the tool says so.
 
 ### Ignore a finding
 
@@ -74,7 +88,7 @@ accounts or keys, and throws everything away when you stop it. To run it for rea
 
 ## Rules
 
-`ZLC001` to `ZLC013`; run `rules` or open `/rules` on the website. What changed and when is in
+`ZLC001` to `ZLC014`; run `rules` or open `/rules` on the website. What changed and when is in
 [rules/upgrades.json](rules/upgrades.json), and every entry names its source. Only upgrades that are active create errors.
 Matches in documentation count as warnings. Matches in test files and old posts are hidden unless you ask for them.
 
@@ -83,13 +97,19 @@ Matches in documentation count as warnings. Matches in test files and old posts 
 - It sees what a site shows at that moment. It can't tell whether an address is yours, or whether you still have its keys.
 - A site scan reads up to 21 pages in about 30 seconds, payment pages first. Pages behind a login or a bot check are not read.
 - QR codes in SVG and WebP images are not decoded. If one looks like a payment code, the report says it wasn't checked.
-- Code is matched by patterns, not run. Unusual ways of calling an RPC can be missed. The [benchmark](docs/BENCHMARK.md)
+- Code is matched by patterns, not run. Unusual ways of calling an RPC can be missed. Arguments are judged only when they are written
+  out in the call or in a list just above it, not when they come from a variable or a settings file. The [benchmark](docs/BENCHMARK.md)
   measures false alarms, not missed problems.
 - It doesn't recover or move funds.
 
 ## Work on it
 
-`pnpm check` runs what CI runs: formatting, lint, types, secret scan, dependency audit, unit and security tests, builds and
+```bash
+git clone https://github.com/jerydam/zcash-linkcheck && cd zcash-linkcheck
+pnpm install && pnpm build:bundles
+```
+
+`pnpm linkcheck` then runs the tool from source. `pnpm check` runs what CI runs: formatting, lint, types, secret scan, dependency audit, unit and security tests, builds and
 end-to-end tests. Run `pnpm exec playwright install chromium` once before. [PLAN.md](PLAN.md) explains the structure,
 [docs/SOURCES.md](docs/SOURCES.md) the facts, and [docs/SECURITY.md](docs/SECURITY.md) the protections.
 
