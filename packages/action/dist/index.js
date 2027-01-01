@@ -15186,7 +15186,7 @@ var require_robots_parser = __commonJS({
 
 // packages/action/src/main.ts
 import { execFile } from "node:child_process";
-import { appendFile, readFile as readFile2, writeFile } from "node:fs/promises";
+import { appendFile, readFile as readFile3, writeFile } from "node:fs/promises";
 import { isAbsolute, join as join2, relative as relative2, resolve } from "node:path";
 import { promisify } from "node:util";
 
@@ -16601,7 +16601,7 @@ var rpc_methods_default = {
 
 // rules/upgrades.json
 var upgrades_default = {
-  version: "2026-12-30.1",
+  version: "2027-01-01.1",
   upgrades: [
     {
       id: "canopy",
@@ -16623,7 +16623,7 @@ var upgrades_default = {
       network: "main",
       height: 3417100,
       date: "2026-07-18",
-      affects: ["ZLC008", "ZLC009"],
+      affects: ["ZLC008", "ZLC009", "ZLC014"],
       sources: ["https://zcash.github.io/zcash/user/end-of-life.html", "https://github.com/zcash/zcash/blob/master/src/deprecation.h"],
       summary: "Every zcashd node stopped at this block and refuses to restart.",
       lastChecked: "2026-12-25",
@@ -16681,11 +16681,48 @@ var upgrades_default = {
       lastChecked: "2026-12-25",
       impact: "sapling-first",
       freezesPool: "sapling"
+    },
+    {
+      id: "nu9",
+      name: "NU9: post-quantum proofs for private payments (Hinoki)",
+      status: "proposed",
+      network: "main",
+      height: null,
+      date: null,
+      affects: [],
+      sources: ["https://github.com/zcash/zips/pull/1629", "https://zakura.com/pq/hinoki/"],
+      summary: "A planned upgrade that replaces the proofs behind private payments. Developers aim for January 2027, but the block height is not set. Ironwood funds stay where they are, and no published address is expected to stop working.",
+      lastChecked: "2027-01-01",
+      impact: null
     }
   ]
 };
 
 // packages/core/src/registry.ts
+var STATUSES = ["proposed", "scheduled", "active", "withdrawn"];
+var ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+function validateRegistry(input) {
+  const errors = [];
+  const reg = input;
+  if (!reg || typeof reg.version !== "string" || !Array.isArray(reg.upgrades)) return ["registry needs a version and a list of upgrades"];
+  const seen = /* @__PURE__ */ new Set();
+  for (const u of reg.upgrades) {
+    const id = u.id ?? "(no id)";
+    const bad = (why) => errors.push(`${id}: ${why}`);
+    if (!u.id || seen.has(u.id)) bad("missing or repeated id");
+    seen.add(id);
+    if (!u.name || !u.summary) bad("needs a name and a summary");
+    if (!STATUSES.includes(u.status ?? "")) bad("unknown status");
+    if (u.network !== "main" && u.network !== "test") bad("unknown network");
+    if (u.height !== null && !(Number.isInteger(u.height) && u.height > 0)) bad("height must be a positive whole number or null");
+    if ((u.status === "active" || u.status === "scheduled") && u.height == null) bad(`${u.status} needs a confirmed height`);
+    if (u.date !== null && !ISO_DATE.test(u.date ?? "")) bad("date must be YYYY-MM-DD or null");
+    if (!ISO_DATE.test(u.lastChecked ?? "")) bad("needs a last-checked date");
+    if (!Array.isArray(u.affects) || u.affects.some((r) => !/^ZLC\d{3}$/.test(r))) bad("affects must list rule IDs");
+    if (!Array.isArray(u.sources) || u.sources.length === 0 || u.sources.some((s) => !/^https:\/\/\S+$/.test(s))) bad("needs at least one https source");
+  }
+  return errors;
+}
 var REGISTRY = upgrades_default;
 var RPC_METHODS = rpc_methods_default.methods;
 var HEIGHT_CONFIG = heights_default;
@@ -16703,6 +16740,49 @@ function freezeHeights(reg) {
   }
   return out;
 }
+var METHOD_STATUSES = ["implemented", "altered", "not_yet", "not_planned", "omitted"];
+var IMPACTS = ["sprout", "sapling-first", "zcashd"];
+var POOLS = ["sapling", "orchard", "ironwood"];
+var MAX_PACK = 5e5;
+var VERSION = /^(\d{4}-\d{2}-\d{2})\.(\d{1,4})$/;
+var isText = (v, max) => typeof v === "string" && v.length > 0 && v.length <= max && !new RegExp("\\p{C}", "u").test(v);
+function compareVersions(a, b) {
+  const [x, y] = [VERSION.exec(a), VERSION.exec(b)];
+  if (!x || !y) throw new Error("not a rule version");
+  return x[1].localeCompare(y[1]) || Number(x[2]) - Number(y[2]);
+}
+function parsePack(text3) {
+  if (text3.length > MAX_PACK) throw new Error("the rules file is too large");
+  let p;
+  try {
+    p = JSON.parse(text3);
+  } catch {
+    throw new Error("the rules file is not valid JSON");
+  }
+  if (typeof p !== "object" || p === null || Array.isArray(p)) throw new Error("the rules file must hold a JSON object");
+  if (p.format !== 1) throw new Error("the rules file has a format this version can't read. Update the tool");
+  if (typeof p.version !== "string" || !VERSION.test(p.version)) throw new Error("the rules file needs a version such as 2027-01-01.1");
+  if (!Array.isArray(p.upgrades) || p.upgrades.length === 0 || p.upgrades.some((u) => typeof u !== "object" || u === null))
+    throw new Error("the rules file needs a list of upgrades");
+  const problems = validateRegistry({ version: p.version, upgrades: p.upgrades });
+  for (const u of p.upgrades) {
+    if (!isText(u.id, 60) || !isText(u.name, 200) || !isText(u.summary, 1e3) || u.sources?.some?.((s) => !isText(s, 500)))
+      problems.push("an upgrade has unreadable text");
+    if (u.impact !== null && !IMPACTS.includes(u.impact)) problems.push(`${u.id}: unknown impact. Update the tool`);
+    if (u.freezesPool !== void 0 && !POOLS.includes(u.freezesPool)) problems.push(`${u.id}: unknown pool. Update the tool`);
+  }
+  for (const known of REGISTRY.upgrades) if (!p.upgrades.some((u) => u.id === known.id)) problems.push(`${known.id}: missing`);
+  const methods = p.rpcMethods;
+  if (!Array.isArray(methods) || methods.length === 0) problems.push("it needs a list of methods");
+  else {
+    for (const m2 of methods)
+      if (typeof m2 !== "object" || m2 === null || !/^[a-z][a-z0-9_]{1,60}$/.test(m2.name) || !METHOD_STATUSES.includes(m2.status) || m2.registered !== (m2.status === "implemented" || m2.status === "altered") || m2.replacement !== void 0 && !isText(m2.replacement, 300))
+        problems.push("a method entry is not valid");
+  }
+  if (problems.length) throw new Error(`the rules file is not valid: ${problems.slice(0, 3).join("; ")}`);
+  return { version: p.version, upgrades: p.upgrades, methods };
+}
+var newerRules = (pack) => compareVersions(pack.version, REGISTRY.version) < 0 ? REGISTRY : pack;
 
 // packages/core/src/address.ts
 var BLOCK_SECONDS = 25;
@@ -16819,7 +16899,10 @@ var APP = {
   version: "0.1.0",
   /** Where reports and the user agent point people. Change when the site is deployed. */
   homepage: "https://github.com/jerydam/zcash-linkcheck",
-  configFile: ".zcash-linkcheck.json"
+  configFile: ".zcash-linkcheck.json",
+  rulesFile: ".zcash-linkcheck.rules.json",
+  /** Where update-rules gets its file. */
+  rulesUrl: "https://raw.githubusercontent.com/jerydam/zcash-linkcheck/main/rules/pack.json"
 };
 
 // node_modules/.pnpm/entities@8.1.0/node_modules/entities/dist/decode-codepoint.js
@@ -19149,10 +19232,14 @@ var RULES = {
     id: "ZLC009",
     title: "Depends on zcashd, which has stopped",
     severity: "error",
-    what: "A zcashd Docker image, package, binary or config file.",
+    what: "A zcashd Docker image, package, binary, config file, notification hook or REST address.",
     why: "Every zcashd node shut down at block 3,417,100 on 18 July 2026 and refuses to restart on its own.",
     fix: "Run Zebra or Zakura as the node. If you used the zcashd wallet, move wallet.dat to Zallet. Zebra can still run zcashd beside it in a temporary zcashd-compat mode; if you use that, plan to leave it.",
-    sources: ["https://zcash.github.io/zcash/user/end-of-life.html", "https://github.com/ZcashFoundation/zebra/blob/main/book/src/user/zcashd-compat.md"]
+    sources: [
+      "https://zcash.github.io/zcash/user/end-of-life.html",
+      "https://github.com/ZcashFoundation/zebra/blob/main/book/src/user/zcashd-compat.md",
+      "https://github.com/ZcashFoundation/zebra/blob/main/book/src/user/zcashd-api-migration-guide.md"
+    ]
   },
   ZLC010: {
     id: "ZLC010",
@@ -19189,6 +19276,18 @@ var RULES = {
     why: "Since NU8, only existing Sapling funds can pay its Sapling receiver. Other payments go to its transparent receiver, where anyone can see the amount. That rule dates from 29 December 2026, so wallets that haven't adopted it yet may refuse to pay.",
     fix: `${NEW_ADDRESS} ${FUNDS_SAFE}`,
     sources: [`${ZIP}0219`, `${ZIP}0316`]
+  },
+  ZLC014: {
+    id: "ZLC014",
+    title: "zcashd call that Zebra or Zallet rejects",
+    severity: "error",
+    what: "A getblock call with true or false as the detail level, or a z_sendmany call with a fixed fee or the LegacyCompat policy. A z_sendmany call without a policy is a notice.",
+    why: "The method still exists, but zcashd's replacements are stricter about what you pass to it.",
+    fix: "Change the argument as described.",
+    sources: [
+      "https://github.com/ZcashFoundation/zebra/blob/main/book/src/user/zcashd-api-migration-guide.md",
+      "https://github.com/zcash/zallet/blob/main/zallet-core/src/components/json_rpc/methods/z_send_many.rs"
+    ]
   }
 };
 
@@ -19327,14 +19426,195 @@ function formatReport(r, format) {
   return format === "markdown" ? markdown(r) : text(r);
 }
 
+// packages/core/src/rpc-args.ts
+var METHOD = /(?<![A-Za-z0-9_])(?:getblock|z_sendmany)(?![A-Za-z0-9_])/g;
+var MAX = 2e3;
+var CLOSES = { "(": ")", "[": "]", "{": "}" };
+var SPREAD = /^(?:\.\.\.|\*)/;
+function splitArguments(text3, from, close) {
+  const parts = [];
+  const open2 = [];
+  let quote = "";
+  let start = from;
+  const end = Math.min(text3.length, from + MAX);
+  for (let i = from; i < end; i++) {
+    const c = text3[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = "";
+    } else if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c in CLOSES) open2.push(CLOSES[c]);
+    else if (open2.length ? c === open2[open2.length - 1] : c === close) {
+      if (open2.length) open2.pop();
+      else {
+        const last = text3.slice(start, i).trim();
+        if (last || parts.length) parts.push(last);
+        if (parts.at(-1) === "") parts.pop();
+        return parts;
+      }
+    } else if (c === "," && !open2.length) {
+      parts.push(text3.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  return null;
+}
+function shellWords(text3, from) {
+  const words = [];
+  let word = "";
+  let quote = "";
+  let any = false;
+  const end = Math.min(text3.length, from + MAX);
+  const push = () => {
+    if (any) words.push(word);
+    word = "";
+    any = false;
+  };
+  for (let i = from; i < end; i++) {
+    const c = text3[i];
+    if (quote) {
+      if (c === quote) quote = "";
+      else word += c;
+    } else if (c === "\\") {
+      if (text3[i + 1] === "\n") i++;
+      else word += text3[++i] ?? "";
+    } else if (c === '"' || c === "'") {
+      quote = c;
+      any = true;
+    } else if (/[\n;|&)`<>]/.test(c)) break;
+    else if (c === " " || c === "	") push();
+    else {
+      word += c;
+      any = true;
+    }
+  }
+  if (quote) return [];
+  push();
+  return words;
+}
+function assignedList(text3, at, name) {
+  const from = Math.max(0, at - MAX);
+  const before = text3.slice(from, at);
+  const assign = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$&")}(?:\\s{0,3}:\\s{0,3}[\\w<>[\\], ]{1,40})?\\s{0,3}:?=\\s{0,3}\\[`, "g");
+  const last = [...before.matchAll(assign)].at(-1);
+  if (!last) return null;
+  const start = last.index + last[0].length;
+  const list = splitArguments(text3, from + start, "]");
+  const uses = before.slice(start).match(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$&")}\\s{0,3}(?:\\.|\\[|\\+?=)`));
+  return uses ? null : list;
+}
+var PARAMS = /^\s{0,40},\s{0,40}(?:["'`]?[\w-]{1,20}["'`]?\s{0,3}[:=]\s{0,3}["'`]?[\w.-]{1,40}["'`]?\s{0,3},\s{0,40})?["'`]?params["'`]?\s{0,3}[:=]\s{0,3}(\[|[A-Za-z_$][\w$]{0,60})/;
+var IDENTIFIER = /^[A-Za-z_$][\w$]{0,60}$/;
+function argumentsAt(text3, at, name) {
+  const end = at + name.length;
+  const before = text3.slice(Math.max(0, at - 200), at);
+  const shell = /(?:zcash-cli|zallet(?:\s+-{1,2}\S+){0,6}\s+rpc)(?:\s+-{1,2}\S+){0,6}\s+$/.exec(before);
+  if (shell) return /\s/.test(text3[end] ?? "") ? shellWords(text3, end) : null;
+  if (/\.$/.test(before) && text3[end] === "(") return splitArguments(text3, end + 1, ")");
+  if (!/["'`]$/.test(before) || !/["'`]/.test(text3[end] ?? "")) return null;
+  const rest = text3.slice(end + 1, end + 160);
+  if (/method["'`]?\s{0,3}[:=]\s{0,3}["'`]$/i.test(before)) {
+    const params = PARAMS.exec(rest);
+    if (!params) return null;
+    return params[1] === "[" ? splitArguments(text3, end + 1 + params[0].length, "]") : assignedList(text3, at, params[1]);
+  }
+  if (!/[\w$\])]\s{0,2}\(\s{0,40}["'`]$/.test(before)) return null;
+  const comma = /^\s{0,40},\s{0,40}/.exec(rest);
+  if (!comma) return null;
+  const first = end + 1 + comma[0].length;
+  if (text3[first] === "[") return splitArguments(text3, first + 1, "]");
+  const args = splitArguments(text3, first, ")");
+  return args?.[0] && IDENTIFIER.test(args[0]) && assignedList(text3, at, args[0]) || args;
+}
+var unquote = (s) => s.replace(/^(["'`])(.*)\1$/s, "$2");
+function findBadArguments(text3, isZcash) {
+  const out = [];
+  for (const m2 of text3.matchAll(METHOD)) {
+    const args = argumentsAt(text3, m2.index, m2[0]);
+    if (!args) continue;
+    if (m2[0] === "getblock") {
+      const value = args[1];
+      if (!value || args.slice(0, 2).some((a) => SPREAD.test(a)) || !/^(?:true|false)$/i.test(value) || !isZcash(m2.index)) continue;
+      const number = /^true$/i.test(value) ? 1 : 0;
+      out.push({
+        method: "getblock",
+        problem: "boolean-verbosity",
+        offset: m2.index,
+        detail: `It passes ${value} as the detail level. Zebra accepts only a number there and rejects the call.`,
+        fix: `Pass ${number} instead of ${value}. It means the same: ${number ? "a JSON object" : "the raw block as hex"}.`
+      });
+      continue;
+    }
+    if (args.length < 2 || args.slice(0, 5).some((a) => SPREAD.test(a))) continue;
+    const fee = args[3] === void 0 ? "" : unquote(args[3]);
+    const policy = args[4] === void 0 ? "" : unquote(args[4]);
+    const hit = (problem, detail, fix) => out.push({ method: "z_sendmany", problem, offset: m2.index, detail, fix });
+    if (/^\d+(?:\.\d*)?(?:e-?\d+)?$/i.test(fee) || /^\.\d+$/.test(fee))
+      hit("fee", `It sets the fee to ${fee}. Zallet always works out the fee itself and rejects any other value than null.`, "Pass null as the fee.");
+    if (policy === "LegacyCompat")
+      hit(
+        "legacy-policy",
+        'It uses the privacy policy "LegacyCompat", which Zallet rejects.',
+        "Name the policy the payment needs, such as AllowRevealedRecipients to pay a transparent address. Choose the strictest one that works."
+      );
+    else if (args.length < 5)
+      hit(
+        "no-policy",
+        "It names no privacy policy. Zallet then uses FullPrivacy and refuses any payment that would reveal something, such as one to or from a transparent address. zcashd was more lenient.",
+        "If this payment touches a transparent address or moves between pools, name the policy it needs as the fifth argument. Otherwise nothing has to change."
+      );
+  }
+  return out;
+}
+
 // packages/core/src/integrations.ts
-var RETIRED = new Map(RPC_METHODS.filter((m2) => !m2.registered).map((m2) => [m2.name, m2]));
-var METHOD = new RegExp(`(?<![A-Za-z0-9_])(?:${[...RETIRED.keys()].sort((a, b) => b.length - a.length).join("|")})(?![A-Za-z0-9_])`, "g");
+var compiled = /* @__PURE__ */ new WeakMap();
+function retired(all) {
+  let r = compiled.get(all);
+  if (!r) {
+    const methods = new Map(all.filter((m2) => !m2.registered).map((m2) => [m2.name, m2]));
+    const names = [...methods.keys()].sort((a, b) => b.length - a.length);
+    r = { methods, pattern: names.length ? new RegExp(`(?<![A-Za-z0-9_])(?:${names.join("|")})(?![A-Za-z0-9_])`, "g") : /(?!)/g };
+    compiled.set(all, r);
+  }
+  return r;
+}
 var ZCASH_ONLY = /^(?:z_|zc)/;
 var NODE_EVIDENCE = /zcashd|zcash-cli|zcash\.conf|\.zcash\b|zcash[\w -]{0,20}rpc|rpc[\w -]{0,20}zcash|zec[_-]?rpc|\b1?8232\b/i;
+var ZCASH_NODE = new RegExp(`${NODE_EVIDENCE.source}|\\bzebrad?\\b|\\bzallet\\b|\\bzakura\\b`, "i");
 var NEAR_LINES = 60;
 var MAX_BARE_NAMES = 6;
-var NODE_SETTING = /^\s*(?:daemon|server|gen|genproclimit|equihashsolver|txindex|insightexplorer|experimentalfeatures|lightwalletd|addnode|connect|listen|maxconnections|datadir|walletbackup|exportdir|allowdeprecated|i-am-aware[\w-]*|mineraddress|regtest|zmqpub\w+)\s*=/im;
+var NODE_SETTING = /^\s*(?:daemon|server|gen|genproclimit|equihashsolver|txindex|insightexplorer|experimentalfeatures|lightwalletd|addnode|connect|listen|maxconnections|datadir|walletbackup|exportdir|allowdeprecated|i-am-aware[\w-]*|mineraddress|regtest|rest|zmqpub\w+|(?:block|wallet|txexpiry|alert)notify)\s*=/im;
+var NODE_CONF = /(?:^|\/)zcashd?(?:[-_.]\w{1,20})?\.conf(?:\.(?:template|tmpl|tpl|j2|jinja2?|erb|ejs|hbs|in|dist|default|example|sample))?$/i;
+var INDEXER = "Zebra's indexer gRPC service (set indexer_listen_addr in zebrad.toml)";
+var HOOKS = {
+  zmqpubhashblock: {
+    what: "zcashd's ZMQ block messages",
+    fix: `Zebra has no ZMQ. Use the ChainTipChange stream of ${INDEXER}, or block_notify_command in zebrad.toml.`
+  },
+  zmqpubrawblock: { what: "zcashd's ZMQ block messages", fix: `Zebra has no ZMQ. Use the NonFinalizedStateChange stream of ${INDEXER}.` },
+  zmqpubhashtx: { what: "zcashd's ZMQ transaction messages", fix: `Zebra has no ZMQ. Use the MempoolChange stream of ${INDEXER}.` },
+  zmqpubrawtx: {
+    what: "zcashd's ZMQ transaction messages",
+    fix: `Zebra has no ZMQ. Use the MempoolChange stream of ${INDEXER}, and getrawtransaction for the contents.`
+  },
+  blocknotify: {
+    what: "zcashd's block hook",
+    fix: "Use block_notify_command in the [notify] section of zebrad.toml. It also replaces %s with the block hash, and runs only once the node has caught up."
+  },
+  walletnotify: {
+    what: "zcashd's wallet hook",
+    fix: "Zallet accepts notify in the [external] section of its config, but doesn't run it yet. Ask the wallet for new payments on a timer until it does."
+  },
+  txexpirynotify: {
+    what: "zcashd's expiry hook",
+    fix: `Nothing replaces it. The MempoolChange stream of ${INDEXER} reports expired transactions as invalidated.`
+  },
+  alertnotify: { what: "zcashd's alert hook", fix: "Remove it. Zcash no longer sends alerts." }
+};
+var HOOK = new RegExp(`(?<![\\w])(-{0,2})(${Object.keys(HOOKS).join("|")})(?=\\s{0,3}=)`, "g");
+var REST = /\/rest\/(?:tx\/|block\/|headers\/|getutxos\b|chaininfo\.json|mempool\/(?:info|contents)\.json)/g;
+var OTHER_COIN = /bitcoind?\b|litecoind?\b|dogecoind?\b|\bdashd?\b/i;
 var COMPAT = /zcashd[-_]compat/i;
 var NEGATED = /\b(?:removed?|deprecated|omitted|retired|no longer|replaced?|replaces|instead of|not (?:supported|implemented|available|planned)|unsupported|end[- ]of[- ]life|superseded|migrat\w+|formerly|used to|obsolete)\b/i;
 var IMAGE = /(?<![\w./-])(?:docker\.io\/|ghcr\.io\/)?(?!(?:s?bin|src|build|target|release|opt|usr|local)\/)[a-z0-9][a-z0-9._-]{0,60}\/zcashd(?::[\w.-]{1,60})?(?![\w/-])/g;
@@ -19372,7 +19652,7 @@ function callerOf(text3, at) {
   const m2 = /([A-Za-z_$][\w$]{0,60})(?:\(\s{0,3}["'`]|\.)$/.exec(text3.slice(Math.max(0, at - 80), at));
   return m2 ? m2[1] : null;
 }
-function findIntegrations(path, text3, isDoc) {
+function findIntegrations(path, text3, isDoc, methods = RPC_METHODS) {
   if (COMPAT.test(text3) || COMPAT.test(path)) return [];
   const out = [];
   const skip = (line) => isDoc && NEGATED.test(line);
@@ -19380,7 +19660,9 @@ function findIntegrations(path, text3, isDoc) {
   const weak = [];
   const zcashCallers = /* @__PURE__ */ new Set();
   const far = [];
-  for (const m2 of text3.matchAll(METHOD)) {
+  const { methods: RETIRED, pattern } = retired(methods);
+  const near = (re, at) => re.test(text3.slice(nthNewline(text3, at, -NEAR_LINES), nthNewline(text3, at, NEAR_LINES)));
+  for (const m2 of text3.matchAll(pattern)) {
     const name = m2[0];
     const line = lineOf(text3, m2.index);
     const form = callForm(text3, m2.index, name, line);
@@ -19417,8 +19699,42 @@ function findIntegrations(path, text3, isDoc) {
       out.push({ ruleId: "ZLC009", subject, offset: m2.index, confidence: "high", what });
     }
   }
-  if (/(?:^|\/)zcash\.conf$/i.test(path) && NODE_SETTING.test(text3))
-    out.push({ ruleId: "ZLC009", subject: "zcash.conf", offset: 0, confidence: "high", what: "a zcashd config file" });
+  const isConf = NODE_CONF.test(path);
+  if (isConf && NODE_SETTING.test(text3)) out.push({ ruleId: "ZLC009", subject: "zcash.conf", offset: 0, confidence: "high", what: "a zcashd config file" });
+  for (const m2 of text3.matchAll(HOOK)) {
+    const line = lineOf(text3, m2.index);
+    const name = m2[2];
+    if (isConf ? !/^\s*$/.test(line.slice(0, line.indexOf(name))) : !m2[1] || OTHER_COIN.test(line) || !near(NODE_EVIDENCE, m2.index)) continue;
+    if (skip(line)) continue;
+    out.push({ ruleId: "ZLC009", subject: name, offset: m2.index + m2[1].length, confidence: isConf ? "high" : "medium", ...HOOKS[name] });
+  }
+  for (const m2 of text3.matchAll(REST)) {
+    const line = lineOf(text3, m2.index);
+    if (skip(line) || OTHER_COIN.test(line) || !near(ZCASH_NODE, m2.index)) continue;
+    out.push({
+      ruleId: "ZLC009",
+      subject: "/rest/",
+      offset: m2.index,
+      confidence: "medium",
+      what: "zcashd's REST interface",
+      fix: "Zebra has no REST interface. Ask for the same data over JSON-RPC, for example with getblock, getrawtransaction or getblockchaininfo."
+    });
+  }
+  for (const a of findBadArguments(text3, (at) => near(ZCASH_NODE, at))) {
+    if (skip(lineOf(text3, a.offset))) continue;
+    const sure = a.problem !== "no-policy";
+    if (!sure && (/zallet/i.test(text3) || !near(NODE_EVIDENCE, a.offset))) continue;
+    out.push({
+      ruleId: "ZLC014",
+      subject: a.method,
+      key: `${a.method}:${a.problem}`,
+      offset: a.offset,
+      confidence: a.method === "z_sendmany" && sure ? "high" : "medium",
+      severity: sure ? "error" : "notice",
+      detail: a.detail,
+      fix: a.fix
+    });
+  }
   return out;
 }
 function nthNewline(text3, at, n) {
@@ -23194,7 +23510,7 @@ var Scanner = class {
       this.addresses(seg.text, covered, (s, e) => locate(s, e, seg.via));
       if (seg.via === "source" || seg.via === "script" || seg.via === "text" && /zcash/i.test(seg.text)) {
         const isDoc = seg.via === "text" || /\.(?:md|mdx|rst|txt|adoc|html?)$/i.test(doc.path);
-        for (const hit of findIntegrations(doc.path, seg.text, isDoc))
+        for (const hit of findIntegrations(doc.path, seg.text, isDoc, this.reg.methods))
           this.integration(hit, locate(hit.offset, hit.offset + hit.subject.length, seg.via).location);
       }
     });
@@ -23295,7 +23611,15 @@ var Scanner = class {
         severity: status === "not_yet" || hit.confidence === "low" ? "warning" : "error",
         fix
       });
-    } else this.add("ZLC009", hit.subject, location, { upgrade, confidence: hit.confidence, detail: `This uses ${hit.what}.` });
+    } else
+      this.add(hit.ruleId, hit.subject, location, {
+        upgrade,
+        confidence: hit.confidence,
+        detail: hit.detail ?? `This uses ${hit.what}.`,
+        ...hit.key ? { key: hit.key } : {},
+        ...hit.fix ? { fix: hit.fix } : {},
+        ...hit.severity ? { severity: hit.severity } : {}
+      });
   }
   add(ruleId, subject, location, o) {
     const rule = RULES[ruleId];
@@ -23317,7 +23641,7 @@ var Scanner = class {
     const merged = /* @__PURE__ */ new Map();
     const hidden = /* @__PURE__ */ new Set();
     for (const h of this.hits) {
-      if (this.nodeSource && (h.ruleId === "ZLC008" || h.ruleId === "ZLC009")) continue;
+      if (this.nodeSource && (h.ruleId === "ZLC008" || h.ruleId === "ZLC009" || h.ruleId === "ZLC014")) continue;
       const id = `${h.ruleId}|${h.key}`;
       if (!this.opts.includeTests && HIDDEN_SURFACES.has(h.location.surface)) {
         hidden.add(id);
@@ -24140,7 +24464,8 @@ async function scanTarget(target, o = {}) {
   const startedAt = (/* @__PURE__ */ new Date()).toISOString();
   const policy = o.policy ?? PUBLIC_ONLY;
   const height = o.height ?? await currentHeight(policy);
-  const scanner = new Scanner({ height: height.height, time: Math.floor(Date.now() / 1e3), ...o.includeTests ? { includeTests: true } : {} });
+  const registry = o.registry ?? REGISTRY;
+  const scanner = new Scanner({ height: height.height, time: Math.floor(Date.now() / 1e3), registry, ...o.includeTests ? { includeTests: true } : {} });
   const sink = (d) => scanner.document(d);
   const src = {
     policy,
@@ -24168,7 +24493,7 @@ async function scanTarget(target, o = {}) {
   return {
     tool: APP.name,
     toolVersion: APP.version,
-    ruleVersion: REGISTRY.version,
+    ruleVersion: registry.version,
     target: redact(targetName(target)),
     targetType: target.type,
     status: r.status,
@@ -24184,6 +24509,7 @@ async function scanTarget(target, o = {}) {
 }
 
 // packages/cli/src/config.ts
+import { readFile as readFile2 } from "node:fs/promises";
 import { matchesGlob } from "node:path";
 function parseConfig(text3) {
   let raw;
@@ -24195,10 +24521,11 @@ function parseConfig(text3) {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new Error("the config file must hold a JSON object");
   const c = raw;
   for (const k of Object.keys(c))
-    if (!["failOn", "includeTests", "ignore", "$schema"].includes(k)) throw new Error(`the config file has an unknown setting "${k}"`);
-  const { failOn, includeTests } = c;
+    if (!["failOn", "includeTests", "rules", "ignore", "$schema"].includes(k)) throw new Error(`the config file has an unknown setting "${k}"`);
+  const { failOn, includeTests, rules } = c;
   if (failOn !== void 0 && failOn !== "error" && failOn !== "warning" && failOn !== "never") throw new Error("failOn must be error, warning or never");
   if (includeTests !== void 0 && typeof includeTests !== "boolean") throw new Error("includeTests must be true or false");
+  if (rules !== void 0 && (typeof rules !== "string" || !rules)) throw new Error("rules must be the path of a rules file");
   const list = c["ignore"] ?? [];
   if (!Array.isArray(list)) throw new Error("ignore must be a list");
   const ignore = list.map((e, i) => {
@@ -24208,7 +24535,7 @@ function parseConfig(text3) {
     for (const k of ["path", "subject"]) if (e[k] !== void 0 && typeof e[k] !== "string") throw new Error(`${at}: ${k} must be text`);
     return { rule: e.rule, reason: e.reason, ...e.path ? { path: e.path } : {}, ...e.subject ? { subject: e.subject } : {} };
   });
-  return { ignore, ...failOn ? { failOn } : {}, ...includeTests !== void 0 ? { includeTests } : {} };
+  return { ignore, ...failOn ? { failOn } : {}, ...includeTests !== void 0 ? { includeTests } : {}, ...rules ? { rules } : {} };
 }
 function applyIgnores(r, ignores) {
   const ignored = [...r.ignored];
@@ -24225,6 +24552,19 @@ function applyIgnores(r, ignores) {
   });
   return { ...r, findings, ignored };
 }
+async function loadRules(path, warn) {
+  if (!path) return REGISTRY;
+  let text3;
+  try {
+    text3 = await readFile2(path, "utf8");
+  } catch {
+    throw new Error(`can't read the rules file ${path}`);
+  }
+  const pack = parsePack(text3);
+  const used = newerRules(pack);
+  if (used !== pack) warn(`The rules file (${pack.version}) is older than this tool's own rules (${REGISTRY.version}), which are used instead.`);
+  return used;
+}
 
 // packages/cli/src/main.ts
 var HELP = `${APP.name} ${APP.version}
@@ -24235,6 +24575,7 @@ Usage:
   ${APP.name} address <address>
   ${APP.name} batch <file> --out <dir>
   ${APP.name} rules
+  ${APP.name} update-rules [file]      Save the newest rules (default: ${APP.rulesFile})
 
 Options:
   --format text|json|sarif|markdown   How to print the report (default: text)
@@ -24242,6 +24583,7 @@ Options:
   --include-tests                     Also show matches in test files and old posts
   --height <number>                   Check at this block height instead of the current one
   --config <file>                     Config file (default: ${APP.configFile} in the scanned folder)
+  --rules <file>                      Use this rules file if it is newer than the built-in rules
   --fresh                             batch: scan finished targets again
   --help, --version
 
@@ -24280,7 +24622,7 @@ async function changedLines(root, env) {
   if (kind !== "push" && !kind.startsWith("pull_request")) return null;
   let event = {};
   try {
-    event = JSON.parse(await readFile2(env["GITHUB_EVENT_PATH"] ?? "", "utf8"));
+    event = JSON.parse(await readFile3(env["GITHUB_EVENT_PATH"] ?? "", "utf8"));
   } catch {
   }
   const bases = [kind === "push" ? event.before : void 0, "HEAD^1", event.pull_request?.base?.sha].filter(
@@ -24328,6 +24670,12 @@ Fix: ${f.fix}`)}`
   }
   return out;
 }
+function inside(root, folder, path) {
+  const full = resolve(folder, path);
+  const rel = relative2(root, full);
+  if (rel.startsWith("..") || isAbsolute(rel)) throw new Error("rules must be a file inside the workspace");
+  return full;
+}
 async function main(env, print) {
   const input = (name) => (env[`INPUT_${name.toUpperCase()}`] ?? "").trim();
   try {
@@ -24336,7 +24684,7 @@ async function main(env, print) {
     const prefix = relative2(root, folder).split("\\").join("/");
     if (prefix.startsWith("..") || isAbsolute(prefix)) throw new Error("path must be inside the workspace");
     let config = { ignore: [] };
-    const text3 = await readFile2(join2(folder, APP.configFile), "utf8").catch(() => null);
+    const text3 = await readFile3(join2(folder, APP.configFile), "utf8").catch(() => null);
     if (text3 !== null) config = parseConfig(text3);
     const failOn = input("fail-on") || config.failOn || "error";
     if (!["error", "warning", "never"].includes(failOn)) throw new Error("fail-on must be error, warning or never");
@@ -24348,9 +24696,16 @@ async function main(env, print) {
       if (!Number.isSafeInteger(n) || n < 1) throw new Error("height must be a positive whole number");
       height = { height: n, source: "supplied", asOf: (/* @__PURE__ */ new Date()).toISOString() };
     }
+    const rules = input("rules") || config.rules;
+    const registry = await loadRules(rules ? inside(root, folder, rules) : void 0, (m2) => print(`::notice title=${APP.name}::${data(m2)}`));
     const scanned = await scanTarget(
       { type: "local", path: folder },
-      { includeTests: tests ? tests === "true" : config.includeTests ?? false, ignoreFiles: /* @__PURE__ */ new Set([APP.configFile]), ...height ? { height } : {} }
+      {
+        registry,
+        includeTests: tests ? tests === "true" : config.includeTests ?? false,
+        ignoreFiles: /* @__PURE__ */ new Set([APP.configFile, APP.rulesFile]),
+        ...height ? { height } : {}
+      }
     );
     const report = applyIgnores({ ...scanned, target: env["GITHUB_REPOSITORY"] ?? "this repo" }, config.ignore);
     const changed = await changedLines(root, env);

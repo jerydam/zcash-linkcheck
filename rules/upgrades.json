@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-30.1",
+  "version": "2027-01-01.1",
   "upgrades": [
     {
       "id": "canopy",
@@ -21,7 +21,7 @@
       "network": "main",
       "height": 3417100,
       "date": "2026-07-18",
-      "affects": ["ZLC008", "ZLC009"],
+      "affects": ["ZLC008", "ZLC009", "ZLC014"],
       "sources": ["https://zcash.github.io/zcash/user/end-of-life.html", "https://github.com/zcash/zcash/blob/master/src/deprecation.h"],
       "summary": "Every zcashd node stopped at this block and refuses to restart.",
       "lastChecked": "2026-12-25",
@@ -79,6 +79,19 @@
       "lastChecked": "2026-12-25",
       "impact": "sapling-first",
       "freezesPool": "sapling"
+    },
+    {
+      "id": "nu9",
+      "name": "NU9: post-quantum proofs for private payments (Hinoki)",
+      "status": "proposed",
+      "network": "main",
+      "height": null,
+      "date": null,
+      "affects": [],
+      "sources": ["https://github.com/zcash/zips/pull/1629", "https://zakura.com/pq/hinoki/"],
+      "summary": "A planned upgrade that replaces the proofs behind private payments. Developers aim for January 2027, but the block height is not set. Ironwood funds stay where they are, and no published address is expected to stop working.",
+      "lastChecked": "2027-01-01",
+      "impact": null
     }
   ]
 }

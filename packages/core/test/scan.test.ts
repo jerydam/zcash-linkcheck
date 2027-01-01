@@ -257,7 +257,7 @@ describe("reports", () => {
       level: "error",
       locations: [{ physicalLocation: { artifactLocation: { uri: "a.js" }, region: { startLine: 2 } } }],
     });
-    expect(s.runs[0].tool.driver.rules).toHaveLength(13);
+    expect(s.runs[0].tool.driver.rules).toHaveLength(14);
   });
   it("escapes scanned content in Markdown and strips control characters", () => {
     const r = report([bad], { target: "x\u001b[31m](javascript:alert(1))<script>" });

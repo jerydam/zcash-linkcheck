@@ -1,24 +1,83 @@
 import { type RpcMethod, RPC_METHODS } from "./registry.ts";
-import type { Confidence } from "./types.ts";
+import { findBadArguments } from "./rpc-args.ts";
+import type { Confidence, Severity } from "./types.ts";
 
 export interface IntegrationHit {
-  ruleId: "ZLC008" | "ZLC009";
+  ruleId: "ZLC008" | "ZLC009" | "ZLC014";
   subject: string;
   offset: number;
   confidence: Confidence;
   method?: RpcMethod;
   what?: string;
+  /** Separates findings with the same subject. */
+  key?: string;
+  detail?: string;
+  fix?: string;
+  severity?: Severity;
 }
 
-const RETIRED = new Map(RPC_METHODS.filter((m) => !m.registered).map((m) => [m.name, m]));
-const METHOD = new RegExp(`(?<![A-Za-z0-9_])(?:${[...RETIRED.keys()].sort((a, b) => b.length - a.length).join("|")})(?![A-Za-z0-9_])`, "g");
+interface Retired {
+  methods: Map<string, RpcMethod>;
+  pattern: RegExp;
+}
+const compiled = new WeakMap<readonly RpcMethod[], Retired>();
+/** The methods nothing serves any more, with one pattern that finds them all. */
+function retired(all: readonly RpcMethod[]): Retired {
+  let r = compiled.get(all);
+  if (!r) {
+    const methods = new Map(all.filter((m) => !m.registered).map((m) => [m.name, m]));
+    const names = [...methods.keys()].sort((a, b) => b.length - a.length);
+    // Without any name the pattern must match nothing, not everything.
+    r = { methods, pattern: names.length ? new RegExp(`(?<![A-Za-z0-9_])(?:${names.join("|")})(?![A-Za-z0-9_])`, "g") : /(?!)/g };
+    compiled.set(all, r);
+  }
+  return r;
+}
 /** Names only Zcash ever used. All others also exist in Bitcoin and need more evidence. */
 const ZCASH_ONLY = /^(?:z_|zc)/;
 const NODE_EVIDENCE = /zcashd|zcash-cli|zcash\.conf|\.zcash\b|zcash[\w -]{0,20}rpc|rpc[\w -]{0,20}zcash|zec[_-]?rpc|\b1?8232\b/i;
+/** The same for calls to a node that may have moved to Zebra already. */
+const ZCASH_NODE = new RegExp(`${NODE_EVIDENCE.source}|\\bzebrad?\\b|\\bzallet\\b|\\bzakura\\b`, "i");
 const NEAR_LINES = 60;
 const MAX_BARE_NAMES = 6;
 const NODE_SETTING =
-  /^\s*(?:daemon|server|gen|genproclimit|equihashsolver|txindex|insightexplorer|experimentalfeatures|lightwalletd|addnode|connect|listen|maxconnections|datadir|walletbackup|exportdir|allowdeprecated|i-am-aware[\w-]*|mineraddress|regtest|zmqpub\w+)\s*=/im;
+  /^\s*(?:daemon|server|gen|genproclimit|equihashsolver|txindex|insightexplorer|experimentalfeatures|lightwalletd|addnode|connect|listen|maxconnections|datadir|walletbackup|exportdir|allowdeprecated|i-am-aware[\w-]*|mineraddress|regtest|rest|zmqpub\w+|(?:block|wallet|txexpiry|alert)notify)\s*=/im;
+/** zcash.conf itself and the names templates give it, such as zcash.conf.j2 or zcashd-mainnet.conf.example. */
+const NODE_CONF = /(?:^|\/)zcashd?(?:[-_.]\w{1,20})?\.conf(?:\.(?:template|tmpl|tpl|j2|jinja2?|erb|ejs|hbs|in|dist|default|example|sample))?$/i;
+
+interface Hook {
+  what: string;
+  fix: string;
+}
+const INDEXER = "Zebra's indexer gRPC service (set indexer_listen_addr in zebrad.toml)";
+const HOOKS: Record<string, Hook> = {
+  zmqpubhashblock: {
+    what: "zcashd's ZMQ block messages",
+    fix: `Zebra has no ZMQ. Use the ChainTipChange stream of ${INDEXER}, or block_notify_command in zebrad.toml.`,
+  },
+  zmqpubrawblock: { what: "zcashd's ZMQ block messages", fix: `Zebra has no ZMQ. Use the NonFinalizedStateChange stream of ${INDEXER}.` },
+  zmqpubhashtx: { what: "zcashd's ZMQ transaction messages", fix: `Zebra has no ZMQ. Use the MempoolChange stream of ${INDEXER}.` },
+  zmqpubrawtx: {
+    what: "zcashd's ZMQ transaction messages",
+    fix: `Zebra has no ZMQ. Use the MempoolChange stream of ${INDEXER}, and getrawtransaction for the contents.`,
+  },
+  blocknotify: {
+    what: "zcashd's block hook",
+    fix: "Use block_notify_command in the [notify] section of zebrad.toml. It also replaces %s with the block hash, and runs only once the node has caught up.",
+  },
+  walletnotify: {
+    what: "zcashd's wallet hook",
+    fix: "Zallet accepts notify in the [external] section of its config, but doesn't run it yet. Ask the wallet for new payments on a timer until it does.",
+  },
+  txexpirynotify: {
+    what: "zcashd's expiry hook",
+    fix: `Nothing replaces it. The MempoolChange stream of ${INDEXER} reports expired transactions as invalidated.`,
+  },
+  alertnotify: { what: "zcashd's alert hook", fix: "Remove it. Zcash no longer sends alerts." },
+};
+const HOOK = new RegExp(`(?<![\\w])(-{0,2})(${Object.keys(HOOKS).join("|")})(?=\\s{0,3}=)`, "g");
+const REST = /\/rest\/(?:tx\/|block\/|headers\/|getutxos\b|chaininfo\.json|mempool\/(?:info|contents)\.json)/g;
+const OTHER_COIN = /bitcoind?\b|litecoind?\b|dogecoind?\b|\bdashd?\b/i;
 /** Zebra can run zcashd as a sidecar for a while. A file about that mode uses zcashd on purpose. */
 const COMPAT = /zcashd[-_]compat/i;
 /** Text that says a thing is gone is not a use of it. */
@@ -71,7 +130,7 @@ function callerOf(text: string, at: number): string | null {
 }
 
 /** Finds zcashd methods and dependencies in one text. */
-export function findIntegrations(path: string, text: string, isDoc: boolean): IntegrationHit[] {
+export function findIntegrations(path: string, text: string, isDoc: boolean, methods: readonly RpcMethod[] = RPC_METHODS): IntegrationHit[] {
   if (COMPAT.test(text) || COMPAT.test(path)) return [];
   const out: IntegrationHit[] = [];
   const skip = (line: string) => isDoc && NEGATED.test(line);
@@ -80,7 +139,10 @@ export function findIntegrations(path: string, text: string, isDoc: boolean): In
   const zcashCallers = new Set<string>();
   const far: { caller: string; hit: IntegrationHit }[] = [];
 
-  for (const m of text.matchAll(METHOD)) {
+  const { methods: RETIRED, pattern } = retired(methods);
+  const near = (re: RegExp, at: number) => re.test(text.slice(nthNewline(text, at, -NEAR_LINES), nthNewline(text, at, NEAR_LINES)));
+
+  for (const m of text.matchAll(pattern)) {
     const name = m[0];
     const line = lineOf(text, m.index);
     const form = callForm(text, m.index, name, line);
@@ -121,8 +183,44 @@ export function findIntegrations(path: string, text: string, isDoc: boolean): In
     }
   }
   // lightwalletd reads a zcash.conf too, to find Zebra. Only settings for running a node mean zcashd.
-  if (/(?:^|\/)zcash\.conf$/i.test(path) && NODE_SETTING.test(text))
-    out.push({ ruleId: "ZLC009", subject: "zcash.conf", offset: 0, confidence: "high", what: "a zcashd config file" });
+  const isConf = NODE_CONF.test(path);
+  if (isConf && NODE_SETTING.test(text)) out.push({ ruleId: "ZLC009", subject: "zcash.conf", offset: 0, confidence: "high", what: "a zcashd config file" });
+  for (const m of text.matchAll(HOOK)) {
+    const line = lineOf(text, m.index);
+    const name = m[2]!;
+    // In a config file the setting starts its line; "#blocknotify=" is switched off. Elsewhere only the flag form counts.
+    if (isConf ? !/^\s*$/.test(line.slice(0, line.indexOf(name))) : !m[1] || OTHER_COIN.test(line) || !near(NODE_EVIDENCE, m.index)) continue;
+    if (skip(line)) continue;
+    out.push({ ruleId: "ZLC009", subject: name, offset: m.index + m[1]!.length, confidence: isConf ? "high" : "medium", ...HOOKS[name]! });
+  }
+  for (const m of text.matchAll(REST)) {
+    const line = lineOf(text, m.index);
+    if (skip(line) || OTHER_COIN.test(line) || !near(ZCASH_NODE, m.index)) continue;
+    out.push({
+      ruleId: "ZLC009",
+      subject: "/rest/",
+      offset: m.index,
+      confidence: "medium",
+      what: "zcashd's REST interface",
+      fix: "Zebra has no REST interface. Ask for the same data over JSON-RPC, for example with getblock, getrawtransaction or getblockchaininfo.",
+    });
+  }
+  for (const a of findBadArguments(text, (at) => near(ZCASH_NODE, at))) {
+    if (skip(lineOf(text, a.offset))) continue;
+    const sure = a.problem !== "no-policy";
+    // Leaving the policy out is right for a private payment. It only deserves a note in code that still expects zcashd.
+    if (!sure && (/zallet/i.test(text) || !near(NODE_EVIDENCE, a.offset))) continue;
+    out.push({
+      ruleId: "ZLC014",
+      subject: a.method,
+      key: `${a.method}:${a.problem}`,
+      offset: a.offset,
+      confidence: a.method === "z_sendmany" && sure ? "high" : "medium",
+      severity: sure ? "error" : "notice",
+      detail: a.detail,
+      fix: a.fix,
+    });
+  }
   return out;
 }
 

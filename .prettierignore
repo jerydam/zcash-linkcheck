@@ -7,3 +7,4 @@ dist/
 benchmark-private/
 test-results/
 playwright-report/
+rules/pack.json

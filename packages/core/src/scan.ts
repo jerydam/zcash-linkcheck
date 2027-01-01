@@ -20,7 +20,7 @@ export interface ScanResult {
   hidden: number;
   /** Set when the address limit was reached, so later addresses were not checked. */
   truncated: boolean;
-  /** Set when the repo is itself the source of a zcashd-style node. ZLC008 and ZLC009 are then left out. */
+  /** Set when the repo is itself the source of a zcashd-style node. ZLC008, ZLC009 and ZLC014 are then left out. */
   nodeSource: boolean;
 }
 
@@ -174,7 +174,7 @@ export class Scanner {
       this.addresses(seg.text, covered, (s, e) => locate(s, e, seg.via));
       if (seg.via === "source" || seg.via === "script" || (seg.via === "text" && /zcash/i.test(seg.text))) {
         const isDoc = seg.via === "text" || /\.(?:md|mdx|rst|txt|adoc|html?)$/i.test(doc.path);
-        for (const hit of findIntegrations(doc.path, seg.text, isDoc))
+        for (const hit of findIntegrations(doc.path, seg.text, isDoc, this.reg.methods))
           this.integration(hit, locate(hit.offset, hit.offset + hit.subject.length, seg.via).location);
       }
     });
@@ -290,7 +290,15 @@ export class Scanner {
         severity: status === "not_yet" || hit.confidence === "low" ? "warning" : "error",
         fix,
       });
-    } else this.add("ZLC009", hit.subject, location, { upgrade, confidence: hit.confidence, detail: `This uses ${hit.what}.` });
+    } else
+      this.add(hit.ruleId, hit.subject, location, {
+        upgrade,
+        confidence: hit.confidence,
+        detail: hit.detail ?? `This uses ${hit.what}.`,
+        ...(hit.key ? { key: hit.key } : {}),
+        ...(hit.fix ? { fix: hit.fix } : {}),
+        ...(hit.severity ? { severity: hit.severity } : {}),
+      });
   }
 
   private add(
@@ -328,7 +336,7 @@ export class Scanner {
     const merged = new Map<string, Finding>();
     const hidden = new Set<string>();
     for (const h of this.hits) {
-      if (this.nodeSource && (h.ruleId === "ZLC008" || h.ruleId === "ZLC009")) continue;
+      if (this.nodeSource && (h.ruleId === "ZLC008" || h.ruleId === "ZLC009" || h.ruleId === "ZLC014")) continue;
       const id = `${h.ruleId}|${h.key}`;
       if (!this.opts.includeTests && HIDDEN_SURFACES.has(h.location.surface)) {
         hidden.add(id);

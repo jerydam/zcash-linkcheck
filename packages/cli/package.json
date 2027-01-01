@@ -4,6 +4,24 @@
   "license": "MIT",
   "type": "module",
   "description": "Find Zcash addresses, payment links and zcashd integrations that stopped working after network upgrades.",
+  "keywords": [
+    "zcash",
+    "zec",
+    "zcashd",
+    "zebra",
+    "zallet",
+    "unified-address",
+    "sapling",
+    "linter",
+    "sarif"
+  ],
+  "homepage": "https://github.com/jerydam/zcash-linkcheck#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jerydam/zcash-linkcheck.git",
+    "directory": "packages/cli"
+  },
+  "bugs": "https://github.com/jerydam/zcash-linkcheck/issues",
   "bin": {
     "zcash-linkcheck": "dist/cli.js"
   },
@@ -26,5 +44,11 @@
   "devDependencies": {
     "@zcash-linkcheck/core": "workspace:*",
     "@zcash-linkcheck/fetchers": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./package.json": "./package.json"
+    }
   }
 }

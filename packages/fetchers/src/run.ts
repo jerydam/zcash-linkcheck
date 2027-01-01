@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { APP, type HeightInfo, redact, REGISTRY, type Report, Scanner } from "@zcash-linkcheck/core";
+import { APP, type HeightInfo, redact, REGISTRY, type Registry, type Report, Scanner } from "@zcash-linkcheck/core";
 import { parseRepo, readGithub } from "./github.ts";
 import { currentHeight } from "./height.ts";
 import { readLocal } from "./local.ts";
@@ -28,6 +28,8 @@ export interface RunOptions {
   policy?: NetPolicy;
   limiter?: HostLimiter;
   height?: HeightInfo;
+  /** Rules to use instead of the built-in ones. */
+  registry?: Registry;
   includeTests?: boolean;
   budgetMs?: number;
   signal?: AbortSignal;
@@ -44,7 +46,8 @@ export async function scanTarget(target: Target, o: RunOptions = {}): Promise<Re
   const startedAt = new Date().toISOString();
   const policy = o.policy ?? PUBLIC_ONLY;
   const height = o.height ?? (await currentHeight(policy));
-  const scanner = new Scanner({ height: height.height, time: Math.floor(Date.now() / 1000), ...(o.includeTests ? { includeTests: true } : {}) });
+  const registry = o.registry ?? REGISTRY;
+  const scanner = new Scanner({ height: height.height, time: Math.floor(Date.now() / 1000), registry, ...(o.includeTests ? { includeTests: true } : {}) });
   const sink: Sink = (d) => scanner.document(d);
   const src: SourceOptions = {
     policy,
@@ -72,7 +75,7 @@ export async function scanTarget(target: Target, o: RunOptions = {}): Promise<Re
   return {
     tool: APP.name,
     toolVersion: APP.version,
-    ruleVersion: REGISTRY.version,
+    ruleVersion: registry.version,
     target: redact(targetName(target)),
     targetType: target.type,
     status: r.status,

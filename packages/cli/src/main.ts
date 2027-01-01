@@ -1,23 +1,27 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   APP,
   checkAddress,
+  compareVersions,
   type FailOn,
   findSecrets,
   type Format,
   formatReport,
   type HeightInfo,
+  parsePack,
   reachesThreshold,
+  type Registry,
   REGISTRY,
   type Report,
   RULES,
   scanDocuments,
 } from "@zcash-linkcheck/core";
-import { currentHeight, findChromium, parseTarget, scanTarget } from "@zcash-linkcheck/fetchers";
+import { currentHeight, findChromium, type NetPolicy, parseTarget, PUBLIC_ONLY, safeFetch, scanTarget } from "@zcash-linkcheck/fetchers";
 import { parseList, runBatch, summary } from "./batch.ts";
-import { applyIgnores, type Config, parseConfig } from "./config.ts";
+import { applyIgnores, type Config, loadRules, parseConfig } from "./config.ts";
 
 const HELP = `${APP.name} ${APP.version}
 Finds Zcash addresses, payment links and zcashd code that stopped working after network upgrades.
@@ -27,6 +31,7 @@ Usage:
   ${APP.name} address <address>
   ${APP.name} batch <file> --out <dir>
   ${APP.name} rules
+  ${APP.name} update-rules [file]      Save the newest rules (default: ${APP.rulesFile})
 
 Options:
   --format text|json|sarif|markdown   How to print the report (default: text)
@@ -34,6 +39,7 @@ Options:
   --include-tests                     Also show matches in test files and old posts
   --height <number>                   Check at this block height instead of the current one
   --config <file>                     Config file (default: ${APP.configFile} in the scanned folder)
+  --rules <file>                      Use this rules file if it is newer than the built-in rules
   --fresh                             batch: scan finished targets again
   --help, --version
 
@@ -64,19 +70,19 @@ async function readConfig(explicit: string | undefined, dir: string | undefined)
   return parseConfig(text);
 }
 
-function addressReport(address: string, height: HeightInfo): Report {
+function addressReport(address: string, height: HeightInfo, registry: Registry): Report {
   const now = new Date();
   const time = Math.floor(now.getTime() / 1000);
   const secret = findSecrets(address).length > 0;
-  const c = checkAddress(address, { height: height.height, time });
+  const c = checkAddress(address, { height: height.height, time, registry });
   // Checked as if it stood on a payment page, which is where the answer matters.
   const doc = { path: "https://address.invalid/donate", kind: "web" as const, format: "text" as const, text: `Zcash ${address}` };
-  const findings = scanDocuments([doc], { height: height.height, time }).findings.map((f) => ({ ...f, locations: [] }));
+  const findings = scanDocuments([doc], { height: height.height, time, registry }).findings.map((f) => ({ ...f, locations: [] }));
   const failed = !c.valid && !secret;
   return {
     tool: APP.name,
     toolVersion: APP.version,
-    ruleVersion: REGISTRY.version,
+    ruleVersion: registry.version,
     target: secret ? "(hidden: this looks like a secret)" : address,
     targetType: "address",
     status: failed ? "failed" : "complete",
@@ -94,6 +100,24 @@ function addressReport(address: string, height: HeightInfo): Report {
     hidden: 0,
     ignored: [],
   };
+}
+
+/** Downloads the newest rules, checks them and saves them. An older or broken file never replaces a good one. */
+export async function updateRules(file: string, print: (s: string) => void, url: string = APP.rulesUrl, policy: NetPolicy = PUBLIC_ONLY): Promise<number> {
+  const r = await safeFetch(url, { policy, timeoutMs: 15_000, maxBytes: 600_000 });
+  if (r.status !== 200) throw new Error(`the rules could not be downloaded (status ${r.status})`);
+  const text = r.body.toString("utf8");
+  const pack = parsePack(text);
+  const current = await readFile(file, "utf8").then(
+    (t) => parsePack(t).version,
+    () => null,
+  );
+  if (current && compareVersions(pack.version, current) < 0) throw new Error(`${file} (${current}) is newer than the published rules (${pack.version})`);
+  await writeFile(file, text);
+  print(`Saved rules ${pack.version} to ${file}\nSHA-256: ${createHash("sha256").update(text).digest("hex")}\n`);
+  if (compareVersions(pack.version, REGISTRY.version) <= 0) print("They are not newer than the rules built into this version, so nothing changes yet.\n");
+  print(`Review the file and commit it. To use it, set "rules" in ${APP.configFile} or pass --rules.\n`);
+  return 0;
 }
 
 /** An incomplete scan without findings is not a pass, unless the caller never wants to fail. */
@@ -114,6 +138,7 @@ export async function main(argv: string[], print: (s: string) => void, warn: (s:
         height: { type: "string" },
         config: { type: "string" },
         out: { type: "string" },
+        rules: { type: "string" },
         fresh: { type: "boolean" },
         help: { type: "boolean", short: "h" },
         version: { type: "boolean" },
@@ -139,12 +164,13 @@ export async function main(argv: string[], print: (s: string) => void, warn: (s:
       else for (const r of Object.values(RULES)) print(`${r.id}  ${r.severity.padEnd(8)}  ${r.title}\n        ${r.what}\n`);
       return 0;
     }
+    if (command === "update-rules") return await updateRules(arg ?? APP.rulesFile, print);
     if (!["address", "batch", "scan"].includes(command)) throw new UsageError(`unknown command "${command}"`);
     if (!arg) throw new UsageError(`${command} needs one more argument`);
 
     if (command === "address") {
       const failOn = failOnFlag("error");
-      const r = addressReport(arg.trim(), supplied ?? (await currentHeight()));
+      const r = addressReport(arg.trim(), supplied ?? (await currentHeight()), await loadRules(v.rules, warn));
       print(formatReport(r, format));
       return exitCode(r, failOn);
     }
@@ -155,6 +181,7 @@ export async function main(argv: string[], print: (s: string) => void, warn: (s:
       const height = supplied ?? (await currentHeight());
       const rows = await runBatch(targets, v.out, {
         height,
+        registry: await loadRules(v.rules, warn),
         chromium: findChromium(),
         includeTests: v["include-tests"] ?? false,
         fresh: v.fresh ?? false,
@@ -166,10 +193,13 @@ export async function main(argv: string[], print: (s: string) => void, warn: (s:
     const target = parseTarget(arg, true);
     const config = await readConfig(v.config, target.type === "local" ? target.path : undefined);
     const failOn = failOnFlag(config.failOn ?? "error");
+    const configDir = v.config ? dirname(resolve(v.config)) : target.type === "local" ? resolve(target.path) : ".";
+    const rules = v.rules ?? (config.rules ? join(configDir, config.rules) : undefined);
     const scanned = await scanTarget(target, {
+      registry: await loadRules(rules, warn),
       includeTests: v["include-tests"] ?? config.includeTests ?? false,
       chromium: findChromium(),
-      ignoreFiles: new Set([APP.configFile]),
+      ignoreFiles: new Set([APP.configFile, APP.rulesFile]),
       ...(supplied ? { height: supplied } : {}),
     });
     const report = applyIgnores(scanned, config.ignore);

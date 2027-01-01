@@ -25,6 +25,8 @@ export interface Upgrade {
 export interface Registry {
   version: string;
   upgrades: Upgrade[];
+  /** Status of zcashd's methods. Left out, the built-in list applies. */
+  methods?: RpcMethod[];
 }
 
 export interface RpcMethod {
@@ -32,6 +34,14 @@ export interface RpcMethod {
   status: "implemented" | "altered" | "not_yet" | "not_planned" | "omitted";
   registered: boolean;
   replacement?: string;
+}
+
+/** Upgrade and method data in one file, so that it can be newer than the tool. Made by scripts/rule-pack.ts. */
+interface RulePack {
+  format: 1;
+  version: string;
+  upgrades: Upgrade[];
+  rpcMethods: RpcMethod[];
 }
 
 const STATUSES = ["proposed", "scheduled", "active", "withdrawn"];
@@ -86,3 +96,67 @@ export function freezeHeights(reg: Registry): Partial<Record<"sapling" | "orchar
   }
   return out;
 }
+
+const METHOD_STATUSES = ["implemented", "altered", "not_yet", "not_planned", "omitted"];
+const IMPACTS = ["sprout", "sapling-first", "zcashd"];
+const POOLS = ["sapling", "orchard", "ironwood"];
+const MAX_PACK = 500_000;
+const VERSION = /^(\d{4}-\d{2}-\d{2})\.(\d{1,4})$/;
+/** Text from a pack ends up in terminals and reports, so it may hold no control characters. */
+const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max && !/\p{C}/u.test(v);
+
+export function serializePack(): string {
+  const pack: RulePack = { format: 1, version: REGISTRY.version, upgrades: REGISTRY.upgrades, rpcMethods: RPC_METHODS };
+  return `${JSON.stringify(pack, null, 1)}\n`;
+}
+
+/** Negative if a is older than b. Both must be rule versions such as 2027-01-01.1. */
+export function compareVersions(a: string, b: string): number {
+  const [x, y] = [VERSION.exec(a), VERSION.exec(b)];
+  if (!x || !y) throw new Error("not a rule version");
+  return x[1]!.localeCompare(y[1]!) || Number(x[2]) - Number(y[2]);
+}
+
+/** Reads a rule pack from outside. Throws with a reason if anything in it is not as expected. */
+export function parsePack(text: string): Registry {
+  if (text.length > MAX_PACK) throw new Error("the rules file is too large");
+  let p: Partial<RulePack> | null;
+  try {
+    p = JSON.parse(text) as Partial<RulePack> | null;
+  } catch {
+    throw new Error("the rules file is not valid JSON");
+  }
+  if (typeof p !== "object" || p === null || Array.isArray(p)) throw new Error("the rules file must hold a JSON object");
+  if (p.format !== 1) throw new Error("the rules file has a format this version can't read. Update the tool");
+  if (typeof p.version !== "string" || !VERSION.test(p.version)) throw new Error("the rules file needs a version such as 2027-01-01.1");
+  if (!Array.isArray(p.upgrades) || p.upgrades.length === 0 || p.upgrades.some((u) => typeof u !== "object" || u === null))
+    throw new Error("the rules file needs a list of upgrades");
+  const problems = validateRegistry({ version: p.version, upgrades: p.upgrades });
+  for (const u of p.upgrades) {
+    if (!isText(u.id, 60) || !isText(u.name, 200) || !isText(u.summary, 1000) || u.sources?.some?.((s) => !isText(s, 500)))
+      problems.push("an upgrade has unreadable text");
+    if (u.impact !== null && !IMPACTS.includes(u.impact)) problems.push(`${u.id}: unknown impact. Update the tool`);
+    if (u.freezesPool !== undefined && !POOLS.includes(u.freezesPool)) problems.push(`${u.id}: unknown pool. Update the tool`);
+  }
+  // Losing a rule would turn a broken address into a clean result.
+  for (const known of REGISTRY.upgrades) if (!p.upgrades.some((u) => u.id === known.id)) problems.push(`${known.id}: missing`);
+  const methods = p.rpcMethods;
+  if (!Array.isArray(methods) || methods.length === 0) problems.push("it needs a list of methods");
+  else {
+    for (const m of methods)
+      if (
+        typeof m !== "object" ||
+        m === null ||
+        !/^[a-z][a-z0-9_]{1,60}$/.test(m.name) ||
+        !METHOD_STATUSES.includes(m.status) ||
+        m.registered !== (m.status === "implemented" || m.status === "altered") ||
+        (m.replacement !== undefined && !isText(m.replacement, 300))
+      )
+        problems.push("a method entry is not valid");
+  }
+  if (problems.length) throw new Error(`the rules file is not valid: ${problems.slice(0, 3).join("; ")}`);
+  return { version: p.version, upgrades: p.upgrades, methods: methods! };
+}
+
+/** The newer of a pack and the built-in rules, so that an old pack can't undo an update of the tool. */
+export const newerRules = (pack: Registry): Registry => (compareVersions(pack.version, REGISTRY.version) < 0 ? REGISTRY : pack);

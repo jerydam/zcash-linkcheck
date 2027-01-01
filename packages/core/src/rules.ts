@@ -96,10 +96,14 @@ export const RULES: Record<RuleId, Rule> = {
     id: "ZLC009",
     title: "Depends on zcashd, which has stopped",
     severity: "error",
-    what: "A zcashd Docker image, package, binary or config file.",
+    what: "A zcashd Docker image, package, binary, config file, notification hook or REST address.",
     why: "Every zcashd node shut down at block 3,417,100 on 18 July 2026 and refuses to restart on its own.",
     fix: "Run Zebra or Zakura as the node. If you used the zcashd wallet, move wallet.dat to Zallet. Zebra can still run zcashd beside it in a temporary zcashd-compat mode; if you use that, plan to leave it.",
-    sources: ["https://zcash.github.io/zcash/user/end-of-life.html", "https://github.com/ZcashFoundation/zebra/blob/main/book/src/user/zcashd-compat.md"],
+    sources: [
+      "https://zcash.github.io/zcash/user/end-of-life.html",
+      "https://github.com/ZcashFoundation/zebra/blob/main/book/src/user/zcashd-compat.md",
+      "https://github.com/ZcashFoundation/zebra/blob/main/book/src/user/zcashd-api-migration-guide.md",
+    ],
   },
   ZLC010: {
     id: "ZLC010",
@@ -136,5 +140,17 @@ export const RULES: Record<RuleId, Rule> = {
     why: "Since NU8, only existing Sapling funds can pay its Sapling receiver. Other payments go to its transparent receiver, where anyone can see the amount. That rule dates from 29 December 2026, so wallets that haven't adopted it yet may refuse to pay.",
     fix: `${NEW_ADDRESS} ${FUNDS_SAFE}`,
     sources: [`${ZIP}0219`, `${ZIP}0316`],
+  },
+  ZLC014: {
+    id: "ZLC014",
+    title: "zcashd call that Zebra or Zallet rejects",
+    severity: "error",
+    what: "A getblock call with true or false as the detail level, or a z_sendmany call with a fixed fee or the LegacyCompat policy. A z_sendmany call without a policy is a notice.",
+    why: "The method still exists, but zcashd's replacements are stricter about what you pass to it.",
+    fix: "Change the argument as described.",
+    sources: [
+      "https://github.com/ZcashFoundation/zebra/blob/main/book/src/user/zcashd-api-migration-guide.md",
+      "https://github.com/zcash/zallet/blob/main/zallet-core/src/components/json_rpc/methods/z_send_many.rs",
+    ],
   },
 };

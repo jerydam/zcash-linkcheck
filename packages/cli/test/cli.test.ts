@@ -6,11 +6,12 @@ import type { HeightInfo } from "@zcash-linkcheck/core";
 import { currentHeight, HostLimiter, scanTarget, type Target } from "@zcash-linkcheck/fetchers";
 import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { serializePack } from "@zcash-linkcheck/core";
 import { ADDR } from "../../core/test/helpers.ts";
 import { FIXTURES, startSites, type TestServer } from "../../../test/site-server.ts";
 import { parseList, runBatch } from "../src/batch.ts";
 import { parseConfig } from "../src/config.ts";
-import { main } from "../src/main.ts";
+import { main, updateRules } from "../src/main.ts";
 
 const H = "3715220";
 const height: HeightInfo = { height: Number(H), source: "supplied", asOf: "2026-12-25" };
@@ -60,7 +61,7 @@ describe("command line", () => {
     expect(await run("address", "zs1oops", "--height", H)).toMatchObject({ code: 2, out: expect.stringContaining("mistyped") });
   });
   it("lists rules and prints every format", async () => {
-    expect((await run("rules")).out.match(/^ZLC\d{3}/gm)).toHaveLength(13);
+    expect((await run("rules")).out.match(/^ZLC\d{3}/gm)).toHaveLength(14);
     expect(JSON.parse((await run("scan", repo("broken"), "--height", H, "--format", "json")).out).findings.length).toBeGreaterThan(3);
     expect(JSON.parse((await run("scan", repo("broken"), "--height", H, "--format", "sarif")).out).version).toBe("2.1.0");
     expect((await run("scan", repo("broken"), "--height", H, "--format", "markdown")).out).toMatch(/^# Zcash check/);
@@ -73,6 +74,45 @@ describe("command line", () => {
     expect(r.out).toContain("moving next week");
     for (const bad of ['{"ignore":[{"rule":"ZLC001"}]}', '{"ignore":[{"rule":"X","reason":"because"}]}', "[]", "{", '{"typo":1}', '{"failOn":"x"}'])
       expect(() => parseConfig(bad), bad).toThrow();
+  });
+});
+
+describe("rules files", () => {
+  const pack = (version: string) => JSON.stringify({ ...JSON.parse(serializePack()), version });
+  it("uses a newer file, from the flag or the config, and says when it is older", async () => {
+    const d = mkdtempSync(join(dir, "r-"));
+    writeFileSync(join(d, "a.js"), "ok");
+    writeFileSync(join(d, "new.json"), pack("2099-01-01.1"));
+    writeFileSync(join(d, "old.json"), pack("2020-01-01.1"));
+    const version = async (...a: string[]) => JSON.parse((await run("scan", d, "--height", H, "--format", "json", ...a)).out).ruleVersion;
+    const builtIn = await version();
+    expect(await version("--rules", join(d, "new.json"))).toBe("2099-01-01.1");
+    expect(await version("--rules", join(d, "old.json"))).toBe(builtIn);
+    expect((await run("scan", d, "--height", H, "--rules", join(d, "old.json"))).err).toContain("older");
+    writeFileSync(join(d, ".zcash-linkcheck.json"), '{"rules":"new.json"}');
+    expect(await version()).toBe("2099-01-01.1");
+    writeFileSync(join(d, "new.json"), "{}");
+    expect((await run("scan", d, "--height", H)).code).toBe(2);
+    expect((await run("scan", d, "--height", H, "--rules", join(d, "none.json"))).code).toBe(2);
+  });
+  it("downloads, checks and saves, and keeps a newer file", async () => {
+    let body = pack("2098-01-01.1");
+    const server = http.createServer((_, res) => res.end(body)).listen(0, "127.0.0.1");
+    await new Promise((r) => server.once("listening", r));
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/pack.json`;
+    const policy = { resolve: async () => ["127.0.0.1"], allowIp: () => true, allowPort: () => true };
+    const out = join(dir, "pack.json");
+    try {
+      let said = "";
+      expect(await updateRules(out, (s) => (said += s), url, policy)).toBe(0);
+      expect(said).toMatch(/2098-01-01\.1[\s\S]*SHA-256: [0-9a-f]{64}/);
+      expect(readFileSync(out, "utf8")).toBe(body);
+      const good = body;
+      for (body of [pack("2097-01-01.1"), "{}"]) await expect(updateRules(out, () => {}, url, policy)).rejects.toThrow();
+      expect(readFileSync(out, "utf8")).toBe(good);
+    } finally {
+      server.close();
+    }
   });
 });
 

@@ -4,7 +4,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { APP, countBySeverity, type FailOn, type Finding, formatReport, headline, type HeightInfo, type Report } from "@zcash-linkcheck/core";
 import { scanTarget } from "@zcash-linkcheck/fetchers";
-import { applyIgnores, type Config, parseConfig } from "zcash-linkcheck/config";
+import { applyIgnores, type Config, loadRules, parseConfig } from "zcash-linkcheck/config";
 import { exitCode } from "zcash-linkcheck/main";
 
 type Env = Record<string, string | undefined>;
@@ -92,6 +92,14 @@ export function annotations(findings: Finding[], prefix: string, changed: Map<st
   return out;
 }
 
+/** A path relative to the scanned folder. It must stay in the workspace. */
+function inside(root: string, folder: string, path: string): string {
+  const full = resolve(folder, path);
+  const rel = relative(root, full);
+  if (rel.startsWith("..") || isAbsolute(rel)) throw new Error("rules must be a file inside the workspace");
+  return full;
+}
+
 export async function main(env: Env, print: (s: string) => void): Promise<number> {
   const input = (name: string) => (env[`INPUT_${name.toUpperCase()}`] ?? "").trim();
   try {
@@ -112,9 +120,16 @@ export async function main(env: Env, print: (s: string) => void): Promise<number
       if (!Number.isSafeInteger(n) || n < 1) throw new Error("height must be a positive whole number");
       height = { height: n, source: "supplied", asOf: new Date().toISOString() };
     }
+    const rules = input("rules") || config.rules;
+    const registry = await loadRules(rules ? inside(root, folder, rules) : undefined, (m) => print(`::notice title=${APP.name}::${data(m)}`));
     const scanned = await scanTarget(
       { type: "local", path: folder },
-      { includeTests: tests ? tests === "true" : (config.includeTests ?? false), ignoreFiles: new Set([APP.configFile]), ...(height ? { height } : {}) },
+      {
+        registry,
+        includeTests: tests ? tests === "true" : (config.includeTests ?? false),
+        ignoreFiles: new Set([APP.configFile, APP.rulesFile]),
+        ...(height ? { height } : {}),
+      },
     );
     const report: Report = applyIgnores({ ...scanned, target: env["GITHUB_REPOSITORY"] ?? "this repo" }, config.ignore);
 

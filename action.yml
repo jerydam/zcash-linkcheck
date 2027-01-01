@@ -16,6 +16,9 @@ inputs:
   height:
     description: Check at this block height instead of the current one.
     default: ""
+  rules:
+    description: "A rules file from `zcash-linkcheck update-rules`, relative to path. Used if it is newer than the built-in rules."
+    default: ""
 outputs:
   sarif-file:
     description: Path of the SARIF report, for github/codeql-action/upload-sarif.
