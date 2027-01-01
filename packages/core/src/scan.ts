@@ -30,6 +30,11 @@ const URI = /zcash:[^\s"'<>`\\{}[\]|^]{1,4000}/gi;
 /** Template code and shortened examples are not links. */
 const NOT_LITERAL = /\$|%[sdv@]|\.\.\.|…|xxxx|\(|\*{2}/i;
 const ZCASH_EVIDENCE = /zcash|\bzec\b|zallet|zebrad|\bzs1|\bshielded address/i;
+/** Coins that copied Zcash's code kept its older address formats. Unified addresses are Zcash's own. */
+const SHARED_FORMAT = /^(?:t[13]|zc|zs1)/;
+const OTHER_TICKER = /\b(?:ZCL|ZEN|BTCP|KMD|HUSH|ARRR|ZER)\b[^A-Za-z0-9]{1,20}$/;
+const OTHER_NAME = /\b(?:zclassic|horizen|zencash|bitcoin ?private|pirate ?chain|komodo)\b/i;
+const OTHER_FILE = /(?:^|\/)(?:zcl|zclassic|zen|zencash|horizen|btcp|kmd|komodo|hush|arrr|pirate)(?:[-_.][\w.-]*)?$/i;
 const CONTEXT = 250;
 /** How close a mention of Zcash must be to a key or phrase that other coins use too. */
 const NEAR = 600;
@@ -86,6 +91,16 @@ function snippet(safe: (from: number, to: number) => string, length: number, sta
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 400);
+}
+
+/** Is this address labelled as another coin's, in its own line or by its file's name? */
+function otherCoin(text: string, at: number, path: string): boolean {
+  const before = text.slice(Math.max(0, at - 120), at);
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  if (OTHER_TICKER.test(line) || OTHER_FILE.test(path)) return true;
+  // The closest name counts: in "Zclassic: t1…, Zcash: t1…" the second address is Zcash's.
+  const other = [...line.matchAll(new RegExp(OTHER_NAME, "gi"))].at(-1)?.index ?? -1;
+  return other > Math.max(line.toLowerCase().lastIndexOf("zcash"), line.lastIndexOf("ZEC"));
 }
 
 const severityOn = (base: Severity, surface: Surface): Severity =>
@@ -171,7 +186,7 @@ export class Scanner {
         (s, e) => locate(s, e, seg.via, true).location,
       );
       const covered = this.uris(seg.text, (s, e) => locate(s, e, "uri"));
-      this.addresses(seg.text, covered, (s, e) => locate(s, e, seg.via));
+      this.addresses(seg.text, doc.path, covered, (s, e) => locate(s, e, seg.via));
       if (seg.via === "source" || seg.via === "script" || (seg.via === "text" && /zcash/i.test(seg.text))) {
         const isDoc = seg.via === "text" || /\.(?:md|mdx|rst|txt|adoc|html?)$/i.test(doc.path);
         for (const hit of findIntegrations(doc.path, seg.text, isDoc, this.reg.methods))
@@ -195,7 +210,7 @@ export class Scanner {
         () => at().location,
       );
       const covered = this.uris(qr.text, at);
-      this.addresses(qr.text, covered, at);
+      this.addresses(qr.text, doc.path, covered, at);
     }
   }
 
@@ -233,9 +248,10 @@ export class Scanner {
     return covered;
   }
 
-  private addresses(text: string, covered: [number, number][], locate: (s: number, e: number) => { location: Location; context: string }): void {
+  private addresses(text: string, path: string, covered: [number, number][], locate: (s: number, e: number) => { location: Location; context: string }): void {
     for (const m of text.matchAll(TOKEN)) {
       if (!ADDRESS_PREFIX.test(m[0]) || covered.some(([s, e]) => m.index >= s && m.index < e)) continue;
+      if (SHARED_FORMAT.test(m[0]) && otherCoin(text, m.index, path)) continue;
       if (!this.check(m[0]).valid) continue;
       const { location, context } = locate(m.index, m.index + m[0].length);
       this.address(m[0], location, context);

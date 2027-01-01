@@ -118,6 +118,21 @@ describe("source code", () => {
   it("reports documentation as a warning", () => expect(ids(file("docs/x.md", `For example ${ADDR.zs1}`))).toEqual(["ZLC001:warning", "ZLC011:notice"]));
 });
 
+describe("coins that share Zcash's old address formats", () => {
+  const found = (path: string, text: string) => scan(file(path, text)).findings.filter((f) => f.ruleId !== "ZLC011").length;
+  it("leaves addresses labelled as another coin's alone", () => {
+    for (const line of [`* ZCL: ${ADDR.sprout}`, `Donate (Zclassic): ${ADDR.t1}`, `"Horizen": "${ADDR.sprout}"`, `ARRR - ${ADDR.zs1}`])
+      expect(found("README.md", line), line).toBe(0);
+    expect(found("pool_configs/zen_example.json", `"zAddress": "${ADDR.sprout}"`)).toBe(0);
+  });
+  it("still reports Zcash addresses next to them", () => {
+    for (const line of [`ZCL: none\nZEC: ${ADDR.zs1}`, `Zclassic and Zcash: ${ADDR.zs1}`, `ZEC ${ADDR.zs1}`, `This zen garden takes Zcash: ${ADDR.zs1}`])
+      expect(found("README.md", line), line).toBe(1);
+    expect(found("zen.json", `"address": "${ADDR.uaSapling}"`)).toBe(1);
+    expect(found("src/zenith.js", `const a = "${ADDR.zs1}"`)).toBe(1);
+  });
+});
+
 describe("zcashd", () => {
   it("reports retired methods by status, with the replacement", () => {
     const f = scan(file("src/w.py", `rpc.z_getbalance(addr)\nrpc.z_mergetoaddress(a, b)\nrpc.z_sendmany(x, y)\n`)).findings;

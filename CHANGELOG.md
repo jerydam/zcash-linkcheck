@@ -12,6 +12,8 @@ First release on npm, and the first tag for the GitHub Action.
   replacement, and finds calls to the `/rest/` interface.
 - Config templates such as `zcash.conf.j2` and `zcashd.conf.example` are recognised.
 
+- Addresses labelled as Zclassic, Horizen or another coin that shares Zcash's old formats are no longer reported.
+
 ### Rules
 
 - `update-rules` saves the newest rules as a file you can review and commit. Use it with `--rules`, the `rules` setting or the

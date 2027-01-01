@@ -23398,6 +23398,10 @@ var ADDRESS_PREFIX = /^(?:t[123m]|tex1|textest1|z[ct]|zs1|ztestsapling1|u1|utest
 var URI = /zcash:[^\s"'<>`\\{}[\]|^]{1,4000}/gi;
 var NOT_LITERAL = /\$|%[sdv@]|\.\.\.|…|xxxx|\(|\*{2}/i;
 var ZCASH_EVIDENCE = /zcash|\bzec\b|zallet|zebrad|\bzs1|\bshielded address/i;
+var SHARED_FORMAT = /^(?:t[13]|zc|zs1)/;
+var OTHER_TICKER = /\b(?:ZCL|ZEN|BTCP|KMD|HUSH|ARRR|ZER)\b[^A-Za-z0-9]{1,20}$/;
+var OTHER_NAME = /\b(?:zclassic|horizen|zencash|bitcoin ?private|pirate ?chain|komodo)\b/i;
+var OTHER_FILE = /(?:^|\/)(?:zcl|zclassic|zen|zencash|horizen|btcp|kmd|komodo|hush|arrr|pirate)(?:[-_.][\w.-]*)?$/i;
 var CONTEXT = 250;
 var NEAR = 600;
 var MAX_LOCATIONS = 50;
@@ -23431,6 +23435,13 @@ function lineIndex(text3) {
 }
 function snippet(safe, length, start, end) {
   return safe(Math.max(0, start - 60), Math.min(length, end + 40)).replace(/\s+/g, " ").trim().slice(0, 400);
+}
+function otherCoin(text3, at, path) {
+  const before = text3.slice(Math.max(0, at - 120), at);
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  if (OTHER_TICKER.test(line) || OTHER_FILE.test(path)) return true;
+  const other = [...line.matchAll(new RegExp(OTHER_NAME, "gi"))].at(-1)?.index ?? -1;
+  return other > Math.max(line.toLowerCase().lastIndexOf("zcash"), line.lastIndexOf("ZEC"));
 }
 var severityOn = (base, surface) => surface === "documentation" && (base === "error" || base === "critical") ? "warning" : base;
 var Scanner = class {
@@ -23507,7 +23518,7 @@ var Scanner = class {
         (s, e) => locate(s, e, seg.via, true).location
       );
       const covered = this.uris(seg.text, (s, e) => locate(s, e, "uri"));
-      this.addresses(seg.text, covered, (s, e) => locate(s, e, seg.via));
+      this.addresses(seg.text, doc.path, covered, (s, e) => locate(s, e, seg.via));
       if (seg.via === "source" || seg.via === "script" || seg.via === "text" && /zcash/i.test(seg.text)) {
         const isDoc = seg.via === "text" || /\.(?:md|mdx|rst|txt|adoc|html?)$/i.test(doc.path);
         for (const hit of findIntegrations(doc.path, seg.text, isDoc, this.reg.methods))
@@ -23530,7 +23541,7 @@ var Scanner = class {
         () => at().location
       );
       const covered = this.uris(qr.text, at);
-      this.addresses(qr.text, covered, at);
+      this.addresses(qr.text, doc.path, covered, at);
     }
   }
   secrets(text3, evidence, locate) {
@@ -23565,9 +23576,10 @@ var Scanner = class {
     }
     return covered;
   }
-  addresses(text3, covered, locate) {
+  addresses(text3, path, covered, locate) {
     for (const m2 of text3.matchAll(TOKEN)) {
       if (!ADDRESS_PREFIX.test(m2[0]) || covered.some(([s, e]) => m2.index >= s && m2.index < e)) continue;
+      if (SHARED_FORMAT.test(m2[0]) && otherCoin(text3, m2.index, path)) continue;
       if (!this.check(m2[0]).valid) continue;
       const { location, context } = locate(m2.index, m2.index + m2[0].length);
       this.address(m2[0], location, context);
