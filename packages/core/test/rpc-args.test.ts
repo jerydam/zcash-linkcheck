@@ -109,6 +109,22 @@ describe("hooks, ZMQ and REST", () => {
     expect(scan("zcash.conf", "walletnotify=/bin/pay %s").find((f) => f.subject === "walletnotify")?.fix).toMatch(/doesn't run it yet/));
 });
 
+describe("very long lines", () => {
+  // Reading the whole line again for each match took over a minute on a file like these.
+  it.each(["-blocknotify=x ", "/rest/block/ ", "x.z_getbalance(a) ", "x.getblock(a,true) ", "x.z_sendmany(a,b) ", "a/zcashd "])(
+    "handles 900 KB of %s",
+    (unit) => {
+      const started = performance.now();
+      scan("min.js", `// zcashd ${unit.repeat(900_000 / unit.length)}`);
+      expect(performance.now() - started).toBeLessThan(8000);
+    },
+  );
+  it("counts evidence up to 59 lines away", () => {
+    const at = (lines: number) => args(`// zcashd${"\n".repeat(lines)}rpc("getblock", [hash, true])${"\n".repeat(200)}`);
+    expect([at(59).length, at(60).length]).toEqual([1, 0]);
+  });
+});
+
 describe("rules files", () => {
   const pack = (change: (p: Pack) => void = () => {}) => {
     const p = JSON.parse(serializePack()) as Pack;

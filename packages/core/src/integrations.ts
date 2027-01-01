@@ -107,8 +107,43 @@ const INTEGRATIONS: { re: RegExp; subject: string; what: string }[] = [
   { re: /\bzcash-fetch-params\b/g, subject: "zcash-fetch-params", what: "a zcashd setup script" },
 ];
 
-const lineOf = (text: string, at: number): string =>
-  text.slice(text.lastIndexOf("\n", at - 1) + 1, (text.indexOf("\n", at) + 1 || text.length + 1) - 1).slice(0, 2000);
+/** The line around a position. Of a very long line, such as minified code, only the part close by. */
+function lineOf(text: string, at: number): string {
+  const before = text.slice(Math.max(0, at - 1000), at);
+  const after = text.slice(at, at + 1000);
+  const end = after.indexOf("\n");
+  return before.slice(before.lastIndexOf("\n") + 1) + (end < 0 ? after : after.slice(0, end));
+}
+
+/**
+ * Tells whether a pattern matches within NEAR_LINES of a position. Lines and matches are looked up once per text, because
+ * reading the surroundings again for every match would let one long line keep the scanner busy for minutes.
+ */
+function nearby(text: string): (re: RegExp, at: number) => boolean {
+  let breaks: number[] | undefined;
+  const known = new Map<RegExp, number[]>();
+  /** How many entries of a sorted list are below a value. */
+  const below = (list: number[], value: number): number => {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid]! < value) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  return (re, at) => {
+    breaks ??= Array.from(text.matchAll(/\n/g), (m) => m.index);
+    let lines = known.get(re);
+    if (!lines) {
+      lines = Array.from(text.matchAll(new RegExp(re.source, `${re.flags}g`)), (m) => below(breaks!, m.index));
+      known.set(re, lines);
+    }
+    const line = below(breaks, at);
+    return (lines[below(lines, line - NEAR_LINES + 1)] ?? Infinity) < line + NEAR_LINES;
+  };
+}
 
 /** Does this look like a call, rather than a word in a sentence or the name of a local function? */
 function callForm(text: string, at: number, name: string, line: string): "strong" | "weak" | null {
@@ -140,7 +175,7 @@ export function findIntegrations(path: string, text: string, isDoc: boolean, met
   const far: { caller: string; hit: IntegrationHit }[] = [];
 
   const { methods: RETIRED, pattern } = retired(methods);
-  const near = (re: RegExp, at: number) => re.test(text.slice(nthNewline(text, at, -NEAR_LINES), nthNewline(text, at, NEAR_LINES)));
+  const near = nearby(text);
 
   for (const m of text.matchAll(pattern)) {
     const name = m[0];
@@ -153,10 +188,8 @@ export function findIntegrations(path: string, text: string, isDoc: boolean, met
       if (!hasEvidence) continue;
       if (/zcash-cli\b/.test(line)) confidence = "high";
       else {
-        const from = nthNewline(text, m.index, -NEAR_LINES);
-        const to = nthNewline(text, m.index, NEAR_LINES);
         const caller = form === "strong" ? callerOf(text, m.index) : null;
-        if (!NODE_EVIDENCE.test(text.slice(from, to))) {
+        if (!near(NODE_EVIDENCE, m.index)) {
           if (caller) far.push({ caller, hit: { ruleId: "ZLC008", subject: name, offset: m.index, confidence: "medium", method: RETIRED.get(name)! } });
           continue;
         }
@@ -222,13 +255,4 @@ export function findIntegrations(path: string, text: string, isDoc: boolean, met
     });
   }
   return out;
-}
-
-function nthNewline(text: string, at: number, n: number): number {
-  let i = at;
-  for (let k = 0; k < Math.abs(n); k++) {
-    i = n < 0 ? text.lastIndexOf("\n", i - 1) : text.indexOf("\n", i + 1);
-    if (i < 0) return n < 0 ? 0 : text.length;
-  }
-  return i;
 }

@@ -71,7 +71,8 @@ function hash(s: string): string {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16).padStart(14, "0");
 }
 
-function lineIndex(text: string): (offset: number) => number {
+/** Finds the line of an offset: its number, counted from 1, and where it starts. */
+function lineIndex(text: string): (offset: number) => { number: number; start: number } {
   const starts = [0];
   for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
   return (offset) => {
@@ -82,7 +83,7 @@ function lineIndex(text: string): (offset: number) => number {
       if (starts[mid]! <= offset) lo = mid;
       else hi = mid - 1;
     }
-    return lo + 1;
+    return { number: lo + 1, start: starts[lo]! };
   };
 }
 
@@ -164,11 +165,12 @@ export class Scanner {
 
     segments.forEach((seg, i) => {
       let safe: ReturnType<typeof redactor> | undefined;
+      let segmentLine: ReturnType<typeof lineIndex> | undefined;
       const locate = (start: number, end: number, via: Via, secret = false): { place: Place; location: Location; context: string } => {
         const near = seg.text.slice(Math.max(0, start - CONTEXT), Math.min(seg.text.length, end + CONTEXT / 2));
         const context = `${near} ${around[i]}`;
         const offset = seg.exact ? seg.start + start : seg.start;
-        const lineStart = seg.text.lastIndexOf("\n", start - 1) + 1;
+        const lineStart = (segmentLine ??= lineIndex(seg.text))(start).start;
         const place: Place = {
           doc,
           via,
@@ -176,7 +178,7 @@ export class Scanner {
           line: seg.text.slice(lineStart, lineStart + 300),
           inTestBlock: (testFrom >= 0 && offset > testFrom) || inPreview(offset),
         };
-        const location: Location = { path: redact(doc.path), line: lineAt(offset), surface: classify(place), via };
+        const location: Location = { path: redact(doc.path), line: lineAt(offset).number, surface: classify(place), via };
         if (!secret) location.snippet = snippet((safe ??= redactor(seg.text)), seg.text.length, start, end);
         return { place, location, context: `${context} ${pageContext}` };
       };
